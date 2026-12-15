@@ -172,7 +172,7 @@ Miljøvariabler (navne foreslået): NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABA
 - [x] Seed fast raidkatalog (`barrow_deeps`, `hyjal_summit`, `onyxias_lair`), automatisk størrelse ved raidvalg og validering af raidtype/størrelse i UI, server og DB.
 - [x] Templates, raid CRUD, signup deadlines, signup flow, role/class constraints.
 - [x] Pure deterministisk draft engine (uden weights og uden ilvl, isoleret spec-to-role resolver), groups (5 pr. gruppe, `Name | Main spec | Off spec`), bench, swap, locks, undo, revision og publish.
-- [ ] Gate: live verificering på Dev Supabase + Vercel efter `202612150005_phase3_raids.sql` er kørt; fuld Forever class/spec-to-role tabel fra ChatGPT-undersøgelse kobles på `lib/wow/spec-roles.ts`.
+- [x] Gate: live verificering på Dev Supabase + Vercel (commit `6ca10ae`) bestået uden blokerende fejl (`REVISION_CONFLICT`, publiceret revision `#7`, RLS/grants, katalog-validering). Udskudt: multi-player swaps, fuld roster-test og resterende Forever class/spec-mappings.
 ### Fase 4 — consumes og Discord (Gemini + ChatGPT)
 - [ ] Consume editor, preview og personalized matching.
 - [ ] Bot installation, channel verification, test DM, notification outbox og cron.

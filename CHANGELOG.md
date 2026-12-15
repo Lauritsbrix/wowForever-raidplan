@@ -2,7 +2,7 @@
 
 All notable changes to **WoW Forever Raid Manager** are documented in this file.
 
-## [Unreleased] — Phase 3: Raids & Deterministic Drafting
+## [0.3.0] — 2026-12-15 — Phase 3: Raids & Deterministic Drafting (Live Verified)
 
 ### Added
 - Phase 3 SQL migration (`supabase/migrations/202612150005_phase3_raids.sql`):
