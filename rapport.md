@@ -239,22 +239,40 @@ Per `plan.md` Section 5, **do not assume endpoint paths or response shapes**. Be
 
 ---
 
-## 11. Product Decisions Requiring Approval
+## 11. Visual Design Specification & Approved Product Decisions
 
-Proposed defaults from `plan.md` Section 16 requiring sign-off before locking into code/migrations:
+### Approved Visual Direction (from Reference Screenshot)
+Based on the approved Artem Aleksandrov iOS / App Clip reference screenshot:
+- **Canvas & Depth:** Ultra-deep obsidian canvas (`#09090B`) with a subtle, low-opacity deep violet ambient radial glow (`#1D1135`) — restrained and premium, never neon.
+- **Widget / Card Surfaces:** Matte charcoal (`#16161A`) with `1px` translucent borders (`rgba(255, 255, 255, 0.08)` default, `0.14` hover/focus) and generous continuous corners (`20px–24px`).
+- **Elevated Modals / App Clip Sheets:** Two-part card geometry (`24px–28px` radius): dark violet-tinted hero header with circular translucent close (`×`) button + elevated `#1F1F24` action surface + `1px` internal divider + pill-shaped primary CTA button + subtle metadata footer.
+- **Typography:** Clean geometric/system sans-serif (`Inter` / `-apple-system, BlinkMacSystemFont`), crisp white titles (`#F5F5F7`), neutral secondary text (`#A1A1AA`), muted labels (`#6E6E76`), and `tabular-nums` for all capacities, times, and `iLvl` values.
+- **Color Accents & Semantics:**
+  - Primary CTA accent: iOS Cobalt Blue (`#0A84FF`) in pill-shaped action buttons (`Draft Team`, `Publish`, `Sign Up`, `Import`, `Create`).
+  - Secondary subtle highlight: Soft Violet (`#9D6BFF`) used sparingly in App Clip headers and active indicators.
+  - Semantic statuses: Emerald (`#30D158`, Going / Ready), Warm Amber (`#FF9F0A`, Tentative / Drafting / Warning), Coral Red (`#FF453A`, Declined / Missing requirement / Danger).
+  - WoW Class Colors: Functional information only (icon/color marker + accessible text label in group tables and character cards).
+- **UI Pattern Mapping:**
+  - *App Clip card* -> Character Import preview, Create Raid, Player Swap/Lock, Create Guild, Invite Accept, Ownership Transfer & Delete confirmation sheets.
+  - *Status stepper card* -> Raid lifecycle (`Open -> Drafting -> Published -> Reminders Sent`) and guild setup status.
+  - *Compact KPI widgets* -> Capacity (`18/20`), Role Quotas, Member/Character counts, Consume readiness.
+  - *Notes card* -> Guild notices, raid notes, personal consume instructions.
+  - *5-player group tables* -> Responsive `#16161A` widget cards (`2`, `4`, or `8` groups) displaying `Name | Main spec | Off spec | iLvl` with zero horizontal scroll on mobile.
 
-| # | Decision | Proposed Default in `plan.md` | Status |
+### Approved Product Decisions (Project Owner Sign-Off: 2026-12-15)
+
+| # | Decision | Approved Setting | Status |
 |---|---|---|---|
-| 1 | **UI Language** | English UI (project communication in English/Danish as needed) | Pending |
-| 2 | **Multi-guild Membership** | One Discord user may belong to multiple guilds simultaneously | Pending |
-| 3 | **Admin vs. Officer Labels** | Keep both labels with identical operational permissions; only `Owner` can assign/revoke them | Pending |
-| 4 | **Character Claim Approval** | Unique character claim per guild; officer/admin/owner approval required (manual conflict resolution) | Pending |
-| 5 | **Draft Tie-Break Order** | Preserve locks -> satisfy role/class constraints & maximize filled slots -> main spec > accepted off spec -> higher iLvl (`null` last) -> earlier `signed_at` -> stable ID | Pending |
-| 6 | **Consume Rule Overlap** | Deduplicate identical consume items across matching rules by keeping the **highest quantity** | Pending |
-| 7 | **Reminder Lead Time & Fallback** | Default `60 min` before start (editable); on DM failure, log/display error + optional guild-channel **general** reminder with link (no public personal consume lists) | Pending |
-| 8 | **Hosting & Cron Plan** | Vercel Hobby + Supabase `pg_cron`/`pg_net` **vs.** Vercel Pro | Pending |
-| 9 | **Armory Fallback Policy** | Hold Phase 2 until real Forever API verification passes, **or** approve clearly labeled manual character entry if API is unavailable | Pending |
-| 10 | **UI Mockup Gate** | Build a Phase 1 design-system & App Clip-inspired shell/card preview first for visual approval before wiring all views (optional: share reference screenshots now) | Pending |
+| 1 | **UI Language** | English UI (project communication in Danish/English as needed) | Approved |
+| 2 | **Multi-guild Membership** | One Discord user may belong to multiple guilds simultaneously | Approved |
+| 3 | **Admin vs. Officer Labels** | Keep both labels with identical operational permissions; only `Owner` can assign/revoke them | Approved |
+| 4 | **Character Claim Approval** | Unique character claim per guild; officer/admin/owner approval required (manual conflict resolution) | Approved |
+| 5 | **Draft Tie-Break Order** | Preserve locks -> satisfy role/class constraints & maximize filled slots -> main spec > accepted off spec -> higher iLvl (`null` last) -> earlier `signed_at` -> stable ID | Approved |
+| 6 | **Consume Rule Overlap** | Deduplicate identical consume items across matching rules by keeping the **highest quantity** | Approved |
+| 7 | **Reminder Lead Time & Fallback** | Default `60 min` before start (editable); on DM failure, log/display error + optional guild-channel **general** reminder with link (no public personal consume lists) | Approved |
+| 8 | **Hosting & Cron Plan** | Default architecture supports both Vercel Pro Cron and Vercel Hobby + Supabase `pg_cron`/`pg_net` via `/api/cron/reminders` (`CRON_SECRET`); final tier confirmed by Owner + ChatGPT before Phase 4 | Approved |
+| 9 | **Armory Fallback Policy** | Hold Phase 2 Armory integration until Blizzard Forever API verification passes (or explicit manual fallback sign-off if API is unavailable) | Approved |
+| 10 | **UI Mockup Gate** | Approved visual direction from reference screenshot; Phase 1 implements the design system & responsive shell directly in line with this specification | Approved |
 
 ---
 
