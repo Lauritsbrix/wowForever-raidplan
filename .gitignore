@@ -1,0 +1,27 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Next.js & TypeScript build cache
+.next/
+out/
+build/
+next-env.d.ts
+*.tsbuildinfo
+
+# Environment & Secrets (NEVER commit real secrets)
+.env
+.env.local
+.env.*.local
+*.pem
+
+# Testing & Reports
+coverage/
+playwright-report/
+test-results/
+
+# OS & Editor
+.DS_Store
+*.log
+npm-debug.log*
+pnpm-debug.log*

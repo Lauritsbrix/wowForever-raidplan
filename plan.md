@@ -32,7 +32,7 @@ Forslag til sikker standard: kun owner kan ændre privilegerede roller. Transfer
 1. Log ind med Discord via Supabase Auth. Opret profil med stabil Discord user ID, ikke display name som identitet.
 2. Opret guild med navn, region, timezone (default Europe/Copenhagen) og invitation. Opret medlemskab som owner i samme transaktion.
 3. Medlemmer følger udløbende, tilbagekaldelige invite links og logger ind. Guild-navn alene giver ikke adgang.
-4. Tilføj raid character via Armory URL eller character-identifikator. Vis preview med navn, class, gear og seneste sync. Bekræft main spec og valgfri off spec manuelt. Flere characters kan tilføjes, én vælges pr. raid signup.
+4. Tilføj raid character via Armory URL eller character-identifikator. Vis preview med navn, class, observerede talent-grupper (active og alternative) og seneste sync. Bekræft main spec og valgfri off spec manuelt. Flere characters kan tilføjes, én vælges pr. raid signup.
 5. Officer opretter raid med navn/type, start, signup deadline, størrelse, rollekrav og eventuelle class-krav. Raid templates kan genbruges. Raidtypen vælges fra det faste raidkatalog nedenfor, og størrelsen fastsættes automatisk. Ingen brugerdefinerede størrelser.
 6. Raider vælger character, signup-status (Going / Tentative / Declined) og om off spec accepteres.
 7. Officer trykker Draft team, justerer roster og publicerer. Raider ser assigned role, group og consumes.
@@ -48,22 +48,22 @@ Forslag til sikker standard: kun owner kan ændre privilegerede roller. Transfer
 
 MVP understøtter disse tre raids. Ved oprettelse vælges raid fra kataloget; størrelse udfyldes automatisk og kan ikke ændres uafhængigt af raidtypen. Officers, admins og owners vælger dato, tid og øvrige krav. Templates kan genbruges, men må ikke ændre raidtypens størrelse. Brug stabile raidtype-ID'er (barrow_deeps, hyjal_summit, onyxias_lair). Ingen brugerdefinerede raidtyper i MVP uden senere godkendelse.
 
-## 5. Armory — obligatorisk teknisk afklaring før implementering
-Tidligere omtalte Forever namespaces og endpoints er kandidater, ikke verificerede kontrakter. Brug https://develop.battle.net/ og https://develop.battle.net/access/clients. Bekræft med rigtige API-kald for en kendt Forever character i EU: OAuth client credentials, character lookup, equipment, talents/spec, region og identifier-format. Test også 404, private profiles, rate limits og stale data. Gem anonymiserede response fixtures i repo; ingen tokens.
+## 5. Armory — verificeret specializations-kontrakt (uden equipment/ilvl)
+Blizzard WoW Forever API-verifikation har bekræftet, at både aktive og alternative talent-grupper er tilgængelige via specializations-endpointet. Brug https://develop.battle.net/ og https://develop.battle.net/access/clients. Gem anonymiserede response fixtures for character lookup og specializations i repo; ingen tokens. Implementér ikke equipment- eller item-level-opslag.
 
-Lav server-only ArmoryProvider med lookupCharacter, getEquipment og refreshCharacter. Normalisér til ekstern ID, region, navn, class, ilvl (equipped average hvis tilgængeligt), observed spec, gear snapshot og fetched_at. Manglende ilvl er null, aldrig 0. Vis stale/error status; behold sidste gyldige snapshot ved fejl. Spec vælges/bekræftes af spilleren, fordi aktiv spec ikke nødvendigvis svarer til raidrollen. Ingen scraping som skjult fallback. Hvis API ikke virker, tilbyd tydeligt markeret manuel registrering i dev/MVP efter godkendelse; lov ikke automatisk import før testen består.
+Lav server-only ArmoryProvider med lookupCharacter, getSpecializations og refreshCharacter. Udled observerede specs ud fra talent point distribution i aktive og alternative talent-grupper. Normalisér til ekstern ID, region, navn, class, observerede talent-grupper/specs og fetched_at. Vis stale/error status; behold sidste gyldige snapshot ved fejl. Spec bekræftes/justeres af spilleren, fordi aktiv talent-gruppe ikke nødvendigvis svarer til ønsket raidrolle. Ingen scraping som skjult fallback. Hvis API fejler midlertidigt, behold sidste gyldige snapshot og vis tydelig fejlstatus.
 
 Offentlig Armory-data beviser ikke character-ejerskab. MVP: officer kan godkende claims; unik character claim inden for guild, konflikt løses manuelt. Eventuel Battle.net account linking er senere scope.
 
-## 6. Raid draft — deterministisk, uden weights
-Inputs: raid size (10, 20 eller 40), valgfri tank/healer/DPS quotas, valgfri class minimum/maksimum, Going signups, main/off spec, class, equipped ilvl og manuelt låste slots. Spec-to-role mapping skal passe til Forever og verificeres, ikke genbruges blindt fra Retail. Rollekrav summerer til raid size, når de er angivet.
+## 6. Raid draft — deterministisk, uden weights og uden ilvl
+Inputs: raid size (10, 20 eller 40), valgfri tank/healer/DPS quotas, valgfri class minimum/maksimum, Going signups, main/off spec, class og manuelt låste slots. Spec-to-role mapping skal passe til Forever og verificeres, ikke genbruges blindt fra Retail. Rollekrav summerer til raid size, når de er angivet.
 
-Foreslået standardregel (skal godkendes):
+Foreslået standardregel (godkendt uden ilvl):
 - Én plads pr. Discord-bruger pr. raid. Kun Going og godkendte characters er automatisk eligible. Tentative vises som reserve.
 - Bevar låste slots. Find en mulig tildeling der opfylder de eksplicitte rolle/class-krav og fylder flest mulige pladser. Brug constraint matching/backtracking eller flow, ikke en vægtet score; undgå greedy valg der blokerer en nødvendig healer.
-- Blandt mulige løsninger foretrækkes main spec før accepteret off spec, derefter højere ilvl, derefter signup-tid og stabil ID som tie-break. Ingen skjulte class-prioriteter. Manglende ilvl placeres sidst ved sammenligning.
+- Blandt mulige løsninger foretrækkes main spec før accepteret off spec, derefter signup-tid og stabil ID som tie-break. Ingen skjulte class-prioriteter og ingen item level-rangering.
 - Hvis krav ikke kan opfyldes, vis præcis hvilke krav der mangler; lad slots stå tomme frem for at opfinde spillere. Vis bench og årsag. Ingen automatisk publicering.
-- Hvis ingen rollekrav er valgt, fyld blot størrelse efter main spec og ilvl; ingen implicit rollefordeling.
+- Hvis ingen rollekrav er valgt, fyld blot størrelse efter main spec, signup-tid og stabil ID; ingen implicit rollefordeling.
 - Manuel swap med bench, flyt mellem grupper, ændr assigned spec, lock/unlock, undo og redraft af ulåste slots. Dropdown/knapper skal fungere uden drag-and-drop. Valider dubletter og capacity på serveren. Vis warnings ved manuelle brud på rolle/class-krav; kræv bekræftelse ved publish.
 - Gem draft revision og publiceret snapshot separat. Optimistic concurrency/version check for samtidige officer-edits. Published roster ændres ikke af senere Armory sync.
 
@@ -72,13 +72,13 @@ Raid workspace: header med raidnavn, start, status og capacity; Draft team, Redr
 
 Vis grupper med fem pladser (foreslået gruppestørrelse): 10 spillere = 2 grupper, 20 = 4 grupper, 40 = 8 grupper. Tomme slots vises. Layout tilpasses den valgte raidstørrelse.
 
-| Navn | Main spec | Off spec | ilvl |
-|---|---|---|---:|
-| Eksempel A | Protection | Retribution | 42 |
-| Eksempel B | Holy | — | 39 |
-| Ledig plads | — | — | — |
+| Navn | Main spec | Off spec |
+|---|---|---|
+| Eksempel A | Protection | Retribution |
+| Eksempel B | Holy | — |
+| Ledig plads | — | — |
 
-Class vises med ikon/farve ved navn samt tekst til accessibility. Assigned spec markeres separat med en lille indikator, uden at ændre characterens main spec. Row actions: swap, flyt, lock. Eksempel: 10 spillere = 2 grupper, 20 = 4, 40 = 8. Brug responsivt grid af tabeller, ingen horisontal scroll på normale mobilbredder; kompakt mobilvisning med alle fire felter.
+Class vises med ikon/farve ved navn samt tekst til accessibility. Assigned spec markeres separat med en lille indikator, uden at ændre characterens main spec. Row actions: swap, flyt, lock. Eksempel: 10 spillere = 2 grupper, 20 = 4, 40 = 8. Brug responsivt grid af tabeller, ingen horisontal scroll på normale mobilbredder; kompakt mobilvisning med alle tre felter.
 
 ## 8. Consume requirements
 Officer kan oprette reusable consume templates og raid-specifikke regler: item/navn, quantity, note, target class (alle eller specifik), target assigned role (alle eller specifik), evt. spec. Class og role kombineres med AND, flere regler med OR via separate rækker. Regler matches mod publiceret assigned role, ikke blot main spec. Samme consume i overlappende regler deduplikeres med højeste quantity som foreslået standard. Preview pr. raider før publish. Vis listen på raid-siden; ingen automatisk antagelse om inventory. Eksempel: alle → 5 Health Potions; Mage DPS → 10 Mana Potions (kun illustrative data, ikke validerede spilkrav).
@@ -102,8 +102,8 @@ SQL migrations i supabase/migrations, UUID PK hvor relevant, Discord IDs som tex
 | guilds | id, name, region, timezone, owner_id, deleted_at |
 | guild_members | guild_id, user_id, role, joined_at; unique pair |
 | guild_invites | guild_id, token_hash, expires_at, revoked_at, created_by |
-| characters | guild_id, user_id, external_id, name, class, main_spec, off_spec, ilvl, claim_status, sync_status, fetched_at |
-| character_snapshots | character_id, equipment_json, observed_spec, fetched_at |
+| characters | guild_id, user_id, external_id, name, class, main_spec, off_spec, claim_status, sync_status, fetched_at |
+| character_snapshots | character_id, specializations_json, observed_main_spec, observed_off_spec, fetched_at |
 | raid_types | id, name, size; fast seed-katalog med de tre godkendte raids |
 | raid_templates | guild_id, raid_type_id, name, size, group_size, role/class constraints |
 | raids | guild_id, raid_type_id, template_id, name, start_at, deadline, size, constraints, status, revision |
@@ -157,9 +157,9 @@ Miljøvariabler (navne foreslået): NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABA
 - [ ] Godkend rollemodel, draft tie-break, consume overlap og reminder fallback.
 - [ ] Godkend UI mockup fra reference. Gate: API-bevis eller eksplicit accepteret manuel fallback.
 ### Fase 1 — fundament (Gemini)
-- [ ] Next.js scaffold, tokens, responsive shell, lint/typecheck/test scripts.
-- [ ] SQL migrations, Discord login, session, guild creation/invite og RBAC/RLS.
-- [ ] Owner transfer og delete flow. Gate: to-guild isolation og login E2E.
+- [x] Next.js scaffold, tokens, responsive shell, lint/typecheck/test scripts.
+- [ ] SQL migrations, Discord login, session, guild creation/invite og RBAC/RLS (kode og migrations implementeret; afventer Dev Supabase-konfiguration til live verificering).
+- [ ] Owner transfer og delete flow (kode og atomiske RPC'er implementeret; Gate: live to-guild isolation og login E2E afventer Dev Supabase-credentials).
 ### Fase 2 — characters (Gemini)
 - [ ] Armory adapter, import preview, manual specs, claim approval, refresh/cache og error states.
 - [ ] Gate: real import og fixtures, stale data og privacy errors håndteres.
@@ -184,7 +184,7 @@ Miljøvariabler (navne foreslået): NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABA
 - Character import viser korrekte data for en kendt Forever character; fejl håndteres uden tab af sidste snapshot.
 - Barrow Deeps = 10, Hyjal Summit = 20 og Onyxia's Lair = 40. Raidvalg udfylder korrekt størrelse automatisk; forkerte kombinationer afvises i UI, server og database.
 - 10, 20 og 40 giver præcis det valgte antal slots og henholdsvis 2, 4 og 8 grupper ved fem pladser pr. gruppe. Alle andre størrelser afvises i UI, server og database.
-- Draft respekterer krav og locks; off spec kun med samtykke; ingen vægte; bench, swap og publish virker. Test tom roster, manglende healer, lighed i ilvl og flere chars fra samme bruger.
+- Draft respekterer krav og locks; off spec kun med samtykke; ingen vægte og ingen ilvl; bench, swap og publish virker. Test tom roster, manglende healer, tie-break på signup-tid/ID og flere chars fra samme bruger.
 - Consume matches korrekt for class/assigned role; overlap og quantity håndteres.
 - Publiceret raid udløser rigtig Discord reminder med korrekt personlig liste; cancelled raid sender ikke; failure er synlig.
 - Alle sider fungerer på mobil og desktop, med tastatur og læsbare tabeller. Ingen placeholder actions i release.

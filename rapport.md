@@ -18,13 +18,13 @@ Core product capabilities:
   - **Admin & Officer:** Operational management (invite/remove regular members, manage raids/templates, draft/swap/lock/publish rosters, manage consume rules & reminders, guild/Discord settings).
   - **Raider:** View guild, raids, and published rosters; manage own characters and signups.
   - All privileged actions are recorded in an `audit_log`.
-- **Characters & Armory:** Characters are imported via a server-only Blizzard WoW Forever Armory adapter (name, class, equipped iLvl where `null` means unknown—never `0`, gear snapshot, observed spec, `fetched_at`), with manual main/off spec confirmation and guild-unique claim approval by officers. Stale snapshots are preserved on sync errors.
+- **Characters & Armory:** Characters are imported via a server-only Blizzard WoW Forever Armory adapter (name, class, active and alternative talent groups from the specializations endpoint using talent point distribution to identify specs, `fetched_at` — **no equipment or item-level lookups**), with manual main/off spec confirmation and guild-unique claim approval by officers. Stale snapshots are preserved on sync errors.
 - **Fixed Raid Catalog (MVP):** Size is strictly coupled to the selected raid type in UI, server, and database (`CHECK` + composite FK). No custom raid types or sizes:
   - `barrow_deeps` — **Barrow Deeps**: 10 players (2 groups of 5)
   - `hyjal_summit` — **Hyjal Summit**: 20 players (4 groups of 5)
   - `onyxias_lair` — **Onyxia's Lair**: 40 players (8 groups of 5)
-- **Deterministic Raid Drafting:** No weighted scoring, hidden class priorities, or AI optimization. Constraint-based matching preserves locked slots and satisfies explicit role/class requirements, breaking ties transparently: `main spec` -> `accepted off spec` -> `higher equipped iLvl (null last)` -> `signup timestamp` -> `stable ID`. Officers can swap, move between groups, adjust assigned spec, lock/unlock, undo, redraft unlocked slots, and publish immutable roster snapshots (with optimistic concurrency checks).
-- **Group Display:** 5-player group tables displaying `Name | Main spec | Off spec | iLvl`, with WoW class icon/color + accessible text, separate assigned-spec indicator, row actions without requiring drag-and-drop, and readable mobile layout without horizontal scrolling.
+- **Deterministic Raid Drafting:** No weighted scoring, hidden class priorities, item-level ranking, or AI optimization. Constraint-based matching preserves locked slots and satisfies explicit role/class requirements, breaking ties transparently: `main spec` -> `accepted off spec` -> `signup timestamp` -> `stable ID`. Officers can swap, move between groups, adjust assigned spec, lock/unlock, undo, redraft unlocked slots, and publish immutable roster snapshots (with optimistic concurrency checks).
+- **Group Display:** 5-player group tables displaying `Name | Main spec | Off spec`, with WoW class icon/color + accessible text, separate assigned-spec indicator, row actions without requiring drag-and-drop, and readable mobile layout without horizontal scrolling.
 - **Consumes & Discord Reminders:** Reusable consume templates and raid rules (`class AND assigned_role`, OR across rules, deduplicated by highest quantity by default) matched against the **published** assigned role. Personalized reminders are sent via Discord Bot REST API DMs from a reliable outbox dispatcher (`due_at` UTC + IANA timezone/DST handling, revision checks, 429 `retry_after`, bounded retries, failure visibility, test-DM).
 - **Visual Direction:** Premium dark-neutral UI inspired by Artem Aleksandrov's iOS App Clip card (`https://www.awwwards.com/inspiration/app-clip-card-for-a-web-app-artem-aleksandrov-portfolio`) — refined card hierarchy, rounded surfaces, focused modals/sheets, subtle borders/motion, single accent color, functional WoW class colors only (no neon or heavy fantasy textures).
 
@@ -42,7 +42,7 @@ Core product capabilities:
 
 ### Domain & Integration Modules
 - `lib/draft/`: Pure, deterministic TypeScript constraint solver (backtracking / bounded flow matching) with zero I/O, fully unit-tested.
-- `lib/armory/`: Server-only `ArmoryProvider` (`lookupCharacter`, `getEquipment`, `refreshCharacter`) with OAuth client-credentials token caching, strict normalization, and no scraping fallback.
+- `lib/armory/`: Server-only `ArmoryProvider` (`lookupCharacter`, `getSpecializations`, `refreshCharacter`) with OAuth client-credentials token caching, talent-point spec detection, strict normalization, and no equipment/item-level lookups or scraping fallback.
 - `lib/discord/`: Server-only Discord REST client (DM channel open, message send, server/channel permission checks, test-DM, 429 `retry_after` handling). No persistent Gateway process.
 - `lib/auth/`: Session helpers, `requireGuildRole`, invite token hashing (`SHA-256`).
 
@@ -202,9 +202,8 @@ Per `plan.md` Section 5, **do not assume endpoint paths or response shapes**. Be
      https://oauth.battle.net/token
    ```
 3. **Verify WoW Forever Namespaces & Endpoints** (candidates to confirm: `profile-forever-eu`, `static-forever-eu`, `dynamic-forever-eu` on `https://eu.api.blizzard.com`):
-   - **Character Profile Summary:** Confirm exact URL format (realm slug + lowercase URL-encoded character name), external character `id`, `character_class`, `equipped_item_level` / `average_item_level`, and active spec fields.
-   - **Character Equipment:** Confirm exact endpoint & equipped items / item-level structure.
-   - **Character Specializations / Talents:** Confirm exact endpoint & spec naming for Forever (needed to build an accurate Forever spec-to-role map rather than assuming Retail mappings).
+   - **Character Profile Summary:** Confirm exact URL format (realm slug + lowercase URL-encoded character name), external character `id`, and `character_class`.
+   - **Character Specializations (Confirmed):** Active and alternative talent groups are available via the specializations endpoint; derive specs from talent point distribution. **Do not implement equipment or item-level lookups.**
 4. **Verify Edge Cases:**
    - Unknown character (`404`).
    - Private profile (user disabled *"Community Sites and Apps"* in Battle.net privacy settings — confirm exact HTTP status/body).
@@ -230,7 +229,7 @@ Per `plan.md` Section 5, **do not assume endpoint paths or response shapes**. Be
 
 ## 10. Potential Technical Blockers
 
-1. **Unverified Blizzard WoW Forever API Contract (Blocks Phase 2):** If the Forever profile/equipment/spec endpoints differ from Classic/Retail or omit equipped iLvl/specs, we must either adjust the adapter to the verified response contract or obtain explicit approval for a clearly labeled manual character entry fallback.
+1. **Blizzard WoW Forever API Fixtures (Before Phase 2):** Specializations endpoint availability (active + alternative talent groups) is confirmed; anonymized JSON response fixtures (character summary + specializations + error cases) should be committed under `tests/fixtures/armory/` before Phase 2 implementation.
 2. **Vercel Hobby Cron Limitation (Blocks Phase 4 SLA):** Hobby cannot run sub-daily crons; requires either Vercel Pro or Supabase `pg_cron` + `pg_net`.
 3. **Discord DM Privacy & Shared-Server Requirement:** Bots can only DM users who share a server with the bot and allow server DMs. Delivery failures are expected in the wild and must be surfaced cleanly to officers alongside an approved fallback behavior.
 4. **Visual Reference Inspection & Mockup Gate:** Structural/aesthetic details of Artem Aleksandrov's App Clip card reference were researched via web search (iOS-inspired floating rounded card/sheet, continuous curves, crisp header/content/CTA hierarchy, restrained motion), but this CLI environment lacks a graphical browser to view the Awwwards image frames directly. Before building full Phase 1 pages, align via owner-provided screenshots or approve a live Phase 1 design-system & shell mockup first.
@@ -246,7 +245,7 @@ Based on the approved Artem Aleksandrov iOS / App Clip reference screenshot:
 - **Canvas & Depth:** Ultra-deep obsidian canvas (`#09090B`) with a subtle, low-opacity deep violet ambient radial glow (`#1D1135`) — restrained and premium, never neon.
 - **Widget / Card Surfaces:** Matte charcoal (`#16161A`) with `1px` translucent borders (`rgba(255, 255, 255, 0.08)` default, `0.14` hover/focus) and generous continuous corners (`20px–24px`).
 - **Elevated Modals / App Clip Sheets:** Two-part card geometry (`24px–28px` radius): dark violet-tinted hero header with circular translucent close (`×`) button + elevated `#1F1F24` action surface + `1px` internal divider + pill-shaped primary CTA button + subtle metadata footer.
-- **Typography:** Clean geometric/system sans-serif (`Inter` / `-apple-system, BlinkMacSystemFont`), crisp white titles (`#F5F5F7`), neutral secondary text (`#A1A1AA`), muted labels (`#6E6E76`), and `tabular-nums` for all capacities, times, and `iLvl` values.
+- **Typography:** Clean geometric/system sans-serif (`Inter` / `-apple-system, BlinkMacSystemFont`), crisp white titles (`#F5F5F7`), neutral secondary text (`#A1A1AA`), muted labels (`#6E6E76`), and `tabular-nums` for all capacities, counts, and timestamps.
 - **Color Accents & Semantics:**
   - Primary CTA accent: iOS Cobalt Blue (`#0A84FF`) in pill-shaped action buttons (`Draft Team`, `Publish`, `Sign Up`, `Import`, `Create`).
   - Secondary subtle highlight: Soft Violet (`#9D6BFF`) used sparingly in App Clip headers and active indicators.
@@ -257,7 +256,7 @@ Based on the approved Artem Aleksandrov iOS / App Clip reference screenshot:
   - *Status stepper card* -> Raid lifecycle (`Open -> Drafting -> Published -> Reminders Sent`) and guild setup status.
   - *Compact KPI widgets* -> Capacity (`18/20`), Role Quotas, Member/Character counts, Consume readiness.
   - *Notes card* -> Guild notices, raid notes, personal consume instructions.
-  - *5-player group tables* -> Responsive `#16161A` widget cards (`2`, `4`, or `8` groups) displaying `Name | Main spec | Off spec | iLvl` with zero horizontal scroll on mobile.
+  - *5-player group tables* -> Responsive `#16161A` widget cards (`2`, `4`, or `8` groups) displaying `Name | Main spec | Off spec` with zero horizontal scroll on mobile.
 
 ### Approved Product Decisions (Project Owner Sign-Off: 2026-12-15)
 
@@ -267,7 +266,7 @@ Based on the approved Artem Aleksandrov iOS / App Clip reference screenshot:
 | 2 | **Multi-guild Membership** | One Discord user may belong to multiple guilds simultaneously | Approved |
 | 3 | **Admin vs. Officer Labels** | Keep both labels with identical operational permissions; only `Owner` can assign/revoke them | Approved |
 | 4 | **Character Claim Approval** | Unique character claim per guild; officer/admin/owner approval required (manual conflict resolution) | Approved |
-| 5 | **Draft Tie-Break Order** | Preserve locks -> satisfy role/class constraints & maximize filled slots -> main spec > accepted off spec -> higher iLvl (`null` last) -> earlier `signed_at` -> stable ID | Approved |
+| 5 | **Draft Tie-Break Order** | Preserve locks -> satisfy role/class constraints & maximize filled slots -> main spec > accepted off spec -> earlier `signed_at` -> stable ID (no item level) | Approved |
 | 6 | **Consume Rule Overlap** | Deduplicate identical consume items across matching rules by keeping the **highest quantity** | Approved |
 | 7 | **Reminder Lead Time & Fallback** | Default `60 min` before start (editable); on DM failure, log/display error + optional guild-channel **general** reminder with link (no public personal consume lists) | Approved |
 | 8 | **Hosting & Cron Plan** | Default architecture supports both Vercel Pro Cron and Vercel Hobby + Supabase `pg_cron`/`pg_net` via `/api/cron/reminders` (`CRON_SECRET`); final tier confirmed by Owner + ChatGPT before Phase 4 | Approved |
