@@ -1,0 +1,11 @@
+{
+  "id": 990001,
+  "name": "Aldric",
+  "surname": "Dawnblade",
+  "level": 60,
+  "character_class": { "name": "Paladin", "id": 2 },
+  "race": { "name": "Human", "id": 1 },
+  "faction": { "type": "ALLIANCE", "name": "Alliance" },
+  "guild": { "name": "Duskwatch", "id": 4201 },
+  "ruleset": { "name": "PvP", "id": 1 }
+}

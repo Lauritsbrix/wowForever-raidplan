@@ -29,6 +29,8 @@ describe.skipIf(!hasSupabaseIntegrationEnv)(
         "guild_members",
         "guild_invites",
         "audit_log",
+        "characters",
+        "character_snapshots",
       ]) {
         const res = await anonClient.from(table).select("*").limit(1);
         expect(res.error).not.toBeNull();
@@ -248,6 +250,84 @@ describe.skipIf(!hasSupabaseIntegrationEnv)(
           p_new_role: "admin",
         });
         expect(escalateAsRaider.error).not.toBeNull();
+
+        // 5b. Phase 2 characters: raider registers pending character, duplicate claim blocked,
+        //     cross-guild isolation holds, owner approves claim, refresh failure preserves snapshot
+        const raiderChar = await clientB.rpc("register_guild_character", {
+          p_guild_id: guildAId,
+          p_external_id: "990001",
+          p_region: "eu",
+          p_character_slug: "aldric-dawnblade",
+          p_name: "Aldric",
+          p_surname: "Dawnblade",
+          p_level: 60,
+          p_class_name: "Paladin",
+          p_race_name: "Human",
+          p_faction: "Alliance",
+          p_armory_guild_name: "Guild Alpha",
+          p_ruleset: "PvP",
+          p_main_spec: "Retribution",
+          p_off_spec: "Protection",
+          p_observed_active_spec: "Retribution",
+          p_observed_alt_spec: "Protection",
+          p_observed_spec_ambiguous: false,
+          p_specializations_json: { specialization_groups: [] },
+        });
+        expect(raiderChar.error).toBeNull();
+        expect(raiderChar.data.claim_status).toBe("pending");
+        const charId = raiderChar.data.id as string;
+
+        // Raider cannot approve their own claim
+        const selfApprove = await clientB.rpc("review_character_claim", {
+          p_guild_id: guildAId,
+          p_character_id: charId,
+          p_decision: "approved",
+        });
+        expect(selfApprove.error).not.toBeNull();
+
+        // Owner approves claim
+        const approveChar = await clientA.rpc("review_character_claim", {
+          p_guild_id: guildAId,
+          p_character_id: charId,
+          p_decision: "approved",
+        });
+        expect(approveChar.error).toBeNull();
+        expect(approveChar.data.claim_status).toBe("approved");
+
+        // Duplicate claim of same external_id in same guild is rejected
+        const duplicateClaim = await clientA.rpc("register_guild_character", {
+          p_guild_id: guildAId,
+          p_external_id: "990001",
+          p_region: "eu",
+          p_character_slug: "aldric-dawnblade",
+          p_name: "Aldric",
+          p_surname: "Dawnblade",
+          p_level: 60,
+          p_class_name: "Paladin",
+          p_race_name: "Human",
+          p_faction: "Alliance",
+          p_armory_guild_name: "Guild Alpha",
+          p_ruleset: "PvP",
+          p_main_spec: "Retribution",
+          p_off_spec: null,
+          p_observed_active_spec: "Retribution",
+          p_observed_alt_spec: null,
+          p_observed_spec_ambiguous: false,
+          p_specializations_json: { specialization_groups: [] },
+        });
+        expect(duplicateClaim.error).not.toBeNull();
+
+        // Sync failure preserves existing character name, specs, and fetched_at
+        const originalFetchedAt = approveChar.data.fetched_at as string;
+        const failedSync = await clientB.rpc("record_character_sync_failure", {
+          p_guild_id: guildAId,
+          p_character_id: charId,
+          p_error_message: "Blizzard API temporary 503",
+        });
+        expect(failedSync.error).toBeNull();
+        expect(failedSync.data.sync_status).toBe("error");
+        expect(failedSync.data.main_spec).toBe("Retribution");
+        expect(failedSync.data.fetched_at).toBe(originalFetchedAt);
 
         // 6. Owner promotes User B to officer; Officer can read audit_log/invites but cannot transfer or delete
         expect(

@@ -1,0 +1,39 @@
+{
+  "specialization_groups": [
+    {
+      "is_active": true,
+      "specializations": [
+        {
+          "specialization": { "name": "Holy", "id": 594 },
+          "specialization_name": "Holy",
+          "spent_points": 12
+        },
+        {
+          "specialization": { "name": "Protection", "id": 267 },
+          "specialization_name": "Protection",
+          "spent_points": 8
+        },
+        {
+          "specialization": { "name": "Retribution", "id": 184 },
+          "specialization_name": "Retribution",
+          "spent_points": 31
+        }
+      ]
+    },
+    {
+      "is_active": false,
+      "specializations": [
+        {
+          "specialization": { "name": "Protection", "id": 267 },
+          "specialization_name": "Protection",
+          "spent_points": 35
+        },
+        {
+          "specialization": { "name": "Retribution", "id": 184 },
+          "specialization_name": "Retribution",
+          "spent_points": 16
+        }
+      ]
+    }
+  ]
+}

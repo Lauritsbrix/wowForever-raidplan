@@ -166,8 +166,8 @@ Miljøvariabler (navne foreslået): NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABA
 - [x] SQL migrations, Discord login, session, guild creation/invite og RBAC/RLS.
 - [x] Owner transfer og delete flow. Gate: to-guild isolation og login E2E bestået.
 ### Fase 2 — characters (Gemini)
-- [ ] Armory adapter, import preview, manual specs, claim approval, refresh/cache og error states.
-- [ ] Gate: real import og fixtures, stale data og privacy errors håndteres.
+- [x] Armory adapter, import preview, manual specs, claim approval, refresh/cache og error states (verificerede Forever-endpoints, `is_active`/`spent_points`, ingen equipment/`ilvl`, tests først).
+- [ ] Gate: real import på Dev/Vercel efter `202612150004_phase2_characters.sql` + `BLIZZARD_CLIENT_ID`/`BLIZZARD_CLIENT_SECRET` er opsat; stale data, 404/private errors og full profile fixture verificeres.
 ### Fase 3 — raids (Gemini)
 - [ ] Seed fast raidkatalog, automatisk størrelse ved raidvalg og validering af raidtype/størrelse.
 - [ ] Templates, raid CRUD, signup deadlines, signup flow, role/class constraints.

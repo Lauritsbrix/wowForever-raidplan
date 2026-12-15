@@ -9,6 +9,7 @@ import {
   LogOut,
   Settings,
   Shield,
+  Swords,
   Users,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -46,18 +47,28 @@ export function GuildShell({
     {
       href: basePath,
       label: "Overview",
+      shortLabel: "Overview",
       icon: LayoutDashboard,
       active: pathname === basePath,
     },
     {
+      href: `${basePath}/characters`,
+      label: "Characters",
+      shortLabel: "Chars",
+      icon: Swords,
+      active: pathname.startsWith(`${basePath}/characters`),
+    },
+    {
       href: `${basePath}/members`,
       label: "Members",
+      shortLabel: "Members",
       icon: Users,
       active: pathname.startsWith(`${basePath}/members`),
     },
     {
       href: `${basePath}/settings`,
       label: "Settings",
+      shortLabel: "Settings",
       icon: Settings,
       active: pathname.startsWith(`${basePath}/settings`),
     },
@@ -183,7 +194,7 @@ export function GuildShell({
       {/* Mobile Bottom Navigation */}
       <nav
         aria-label="Mobile guild navigation"
-        className="fixed inset-x-3 bottom-3 z-40 grid grid-cols-4 gap-1 rounded-[22px] border border-white/12 bg-[#16161b]/92 p-1.5 shadow-[0_18px_40px_-10px_rgba(0,0,0,0.9)] backdrop-blur-xl lg:hidden"
+        className="fixed inset-x-3 bottom-3 z-40 grid grid-cols-5 gap-1 rounded-[22px] border border-white/12 bg-[#16161b]/92 p-1.5 shadow-[0_18px_40px_-10px_rgba(0,0,0,0.9)] backdrop-blur-xl lg:hidden"
       >
         {navItems.map((item) => {
           const Icon = item.icon;
@@ -192,7 +203,7 @@ export function GuildShell({
               key={item.href}
               href={item.href}
               className={cn(
-                "flex flex-col items-center justify-center gap-1 rounded-2xl py-2 text-[11px] font-medium transition-colors",
+                "flex flex-col items-center justify-center gap-1 rounded-2xl py-2 text-[10px] font-medium transition-colors",
                 item.active
                   ? "bg-white/10 text-[#f5f5f7]"
                   : "text-[#8e8e98] hover:text-[#f5f5f7]",
@@ -204,13 +215,13 @@ export function GuildShell({
                   item.active ? "text-[#0a84ff]" : "text-[#8e8e98]",
                 )}
               />
-              <span>{item.label}</span>
+              <span>{item.shortLabel}</span>
             </Link>
           );
         })}
         <Link
           href="/guilds"
-          className="flex flex-col items-center justify-center gap-1 rounded-2xl py-2 text-[11px] font-medium text-[#8e8e98] transition-colors hover:text-[#f5f5f7]"
+          className="flex flex-col items-center justify-center gap-1 rounded-2xl py-2 text-[10px] font-medium text-[#8e8e98] transition-colors hover:text-[#f5f5f7]"
         >
           <ArrowLeftRight className="h-4 w-4" />
           <span>Guilds</span>

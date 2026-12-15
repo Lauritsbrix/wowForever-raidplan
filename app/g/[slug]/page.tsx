@@ -5,6 +5,7 @@ import {
   FileText,
   Settings,
   ShieldCheck,
+  Swords,
   Users,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -28,10 +29,17 @@ export default async function GuildOverviewPage({
   const { slug } = await params;
   const { supabase, guild, role } = await requireGuildContext(slug);
 
-  const { count: memberCount } = await supabase
-    .from("guild_members")
-    .select("*", { count: "exact", head: true })
-    .eq("guild_id", guild.id);
+  const [{ count: memberCount }, { count: characterCount }] = await Promise.all([
+    supabase
+      .from("guild_members")
+      .select("*", { count: "exact", head: true })
+      .eq("guild_id", guild.id),
+    supabase
+      .from("characters")
+      .select("*", { count: "exact", head: true })
+      .eq("guild_id", guild.id)
+      .eq("claim_status", "approved"),
+  ]);
 
   return (
     <div className="space-y-6">
@@ -68,7 +76,7 @@ export default async function GuildOverviewPage({
             <StatusStepper
               steps={[
                 { label: "Guild & RBAC", state: "complete" },
-                { label: "Armory Sync", state: "upcoming" },
+                { label: "Armory Sync", state: "current" },
                 { label: "Raid Draft", state: "upcoming" },
                 { label: "Reminders", state: "upcoming" },
               ]}
@@ -79,24 +87,33 @@ export default async function GuildOverviewPage({
         <Card>
           <CardHeader>
             <div>
-              <CardTitle>Roster Access</CardTitle>
-              <CardDescription>Active guild members</CardDescription>
+              <CardTitle>Roster &amp; Characters</CardTitle>
+              <CardDescription>Members &amp; approved characters</CardDescription>
             </div>
             <Users className="h-4 w-4 text-[#0a84ff]" />
           </CardHeader>
-          <CardContent>
-            <p className="tabular-nums text-3xl font-bold tracking-[-0.03em] text-[#f5f5f7]">
-              {memberCount ?? 1}
-            </p>
-            <p className="mt-1 text-xs text-[#6e6e76]">
-              Isolated via PostgreSQL RLS
-            </p>
+          <CardContent className="grid grid-cols-2 gap-3">
+            <div>
+              <p className="tabular-nums text-3xl font-bold tracking-[-0.03em] text-[#f5f5f7]">
+                {memberCount ?? 1}
+              </p>
+              <p className="mt-0.5 text-xs text-[#6e6e76]">Members</p>
+            </div>
+            <div>
+              <p className="tabular-nums text-3xl font-bold tracking-[-0.03em] text-[#f5f5f7]">
+                {characterCount ?? 0}
+              </p>
+              <p className="mt-0.5 text-xs text-[#6e6e76]">Characters</p>
+            </div>
           </CardContent>
           <CardFooter>
-            <span>Manage roles & invites</span>
+            <Button asChild size="sm" variant="secondary">
+              <Link href={`/g/${guild.slug}/members`}>Members</Link>
+            </Button>
             <Button asChild size="sm">
-              <Link href={`/g/${guild.slug}/members`}>
-                Open
+              <Link href={`/g/${guild.slug}/characters`}>
+                <Swords className="h-3.5 w-3.5" />
+                Characters
                 <ArrowRight className="h-3.5 w-3.5" />
               </Link>
             </Button>
