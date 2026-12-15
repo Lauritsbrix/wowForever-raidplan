@@ -4,6 +4,9 @@ All notable changes to **WoW Forever Raid Manager** are documented in this file.
 
 ## [Unreleased] — Phase 2: Characters & Armory
 
+### Fixed
+- Disambiguated PostgREST `characters` → `profiles` embed using explicit foreign-key hint `owner:profiles!characters_user_id_fkey(display_name)` in `features/characters/queries.ts` (resolving HTTP 300 / `PGRST201` caused by `characters.user_id` and `characters.claim_reviewed_by` both referencing `profiles`), and surfaced database errors in `/g/[slug]/characters` instead of silently rendering an empty state.
+
 ### Added
 - Phase 2 SQL migration (`supabase/migrations/202612150004_phase2_characters.sql`) creating `characters` and `character_snapshots` (zero `ilvl`/equipment columns), cross-guild composite FKs, guild-unique active character claims, forced RLS, explicit least-privilege SELECT-only table grants for `authenticated`, and 6 hardened `SECURITY DEFINER` RPCs (`register_guild_character`, `update_character_specs`, `record_character_sync_success`, `record_character_sync_failure`, `review_character_claim`, `delete_guild_character`).
 - Server-only WoW Forever `ArmoryProvider` (`lib/armory/provider.ts`) using OAuth2 `client_credentials`, `first-name-surname` profile lookup (`namespace=profile-forever-{region}`), and specializations lookup (no equipment or `ilvl` endpoints).

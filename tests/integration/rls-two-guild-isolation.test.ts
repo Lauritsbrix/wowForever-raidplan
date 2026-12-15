@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { describe, expect, it } from "vitest";
+import { CHARACTERS_SELECT_QUERY } from "@/features/characters/queries";
 import { generateInviteToken, hashInviteToken } from "@/lib/auth/invites";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -293,6 +294,14 @@ describe.skipIf(!hasSupabaseIntegrationEnv)(
         });
         expect(approveChar.error).toBeNull();
         expect(approveChar.data.claim_status).toBe("approved");
+
+        // PostgREST characters query with explicit characters_user_id_fkey hint returns character (no HTTP 300)
+        const listCharsA = await clientA
+          .from("characters")
+          .select(CHARACTERS_SELECT_QUERY)
+          .eq("guild_id", guildAId);
+        expect(listCharsA.error).toBeNull();
+        expect(listCharsA.data).toHaveLength(1);
 
         // Duplicate claim of same external_id in same guild is rejected
         const duplicateClaim = await clientA.rpc("register_guild_character", {

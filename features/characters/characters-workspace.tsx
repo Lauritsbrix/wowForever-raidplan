@@ -65,6 +65,7 @@ interface CharactersWorkspaceProps {
   currentUserRole: GuildRole;
   armoryConfigured: boolean;
   characters: GuildCharacterItem[];
+  loadError?: string | null;
 }
 
 function formatUtc(iso: string): string {
@@ -108,6 +109,7 @@ export function CharactersWorkspace({
   currentUserRole,
   armoryConfigured,
   characters,
+  loadError,
 }: CharactersWorkspaceProps) {
   const router = useRouter();
   const staff = isStaffRole(currentUserRole);
@@ -225,6 +227,13 @@ export function CharactersWorkspace({
         />
       </div>
 
+      {loadError ? (
+        <ErrorBanner
+          title="Could not load guild characters"
+          message={loadError}
+        />
+      ) : null}
+
       {error ? <ErrorBanner message={error} /> : null}
 
       {/* Officer Claim Approval Queue */}
@@ -302,7 +311,7 @@ export function CharactersWorkspace({
       ) : null}
 
       {/* My Characters */}
-      {myCharacters.length === 0 ? (
+      {loadError ? null : myCharacters.length === 0 ? (
         <EmptyStateCard
           icon={<Swords className="h-5 w-5 text-[#9d6bff]" />}
           title="No characters registered yet"
@@ -427,6 +436,7 @@ export function CharactersWorkspace({
       )}
 
       {/* Approved Guild Roster Characters */}
+      {loadError ? null : (
       <Card>
         <CardHeader>
           <div>
@@ -513,6 +523,7 @@ export function CharactersWorkspace({
           )}
         </CardContent>
       </Card>
+      )}
 
       {/* Edit Specs Modal */}
       <AppClipDialog
