@@ -11,12 +11,35 @@ const hasSupabaseIntegrationEnv = Boolean(
 );
 
 describe.skipIf(!hasSupabaseIntegrationEnv)(
-  "Phase 1 RLS two-guild isolation & transactional RPCs (real Dev Supabase)",
+  "Phase 1 permissions, RLS two-guild isolation & transactional RPCs (real Dev Supabase)",
   () => {
-    it("isolates Guild A and Guild B, blocks privilege escalation, and performs atomic ownership transfer & deletion", async () => {
+    it("blocks anon access, enforces least-privilege table grants, isolates Guild A and Guild B, prevents privilege escalation, and performs atomic ownership transfer & deletion", async () => {
       const admin = createClient(supabaseUrl!, supabaseServiceRoleKey!, {
         auth: { autoRefreshToken: false, persistSession: false },
       });
+
+      const anonClient = createClient(supabaseUrl!, supabasePublishableKey!, {
+        auth: { autoRefreshToken: false, persistSession: false },
+      });
+
+      // 0. Unauthenticated (anon) access MUST fail on all tables and privileged RPCs
+      for (const table of [
+        "profiles",
+        "guilds",
+        "guild_members",
+        "guild_invites",
+        "audit_log",
+      ]) {
+        const res = await anonClient.from(table).select("*").limit(1);
+        expect(res.error).not.toBeNull();
+      }
+      const anonRpc = await anonClient.rpc("create_guild_with_owner", {
+        p_name: "Anon Guild",
+        p_slug: `anon-${Date.now()}`,
+        p_region: "eu",
+        p_timezone: "Europe/Copenhagen",
+      });
+      expect(anonRpc.error).not.toBeNull();
 
       const suffix = `${Date.now()}-${Math.floor(Math.random() * 10000)}`;
       const emailA = `phase1-owner-a-${suffix}@example.test`;
@@ -59,25 +82,84 @@ describe.skipIf(!hasSupabaseIntegrationEnv)(
             .error,
         ).toBeNull();
 
-        // Create profiles via RLS self-insert policy
+        const discordIdA = `9000000000000001${suffix.slice(-4)}`;
+        const discordIdB = `9000000000000002${suffix.slice(-4)}`;
+
+        // 1. Authenticated profile upsert (SELECT/INSERT/UPDATE allowed; DELETE & discord_user_id mutation denied)
         expect(
           (
-            await clientA.from("profiles").insert({
-              user_id: userAId,
-              discord_user_id: `9000000000000001${suffix.slice(-4)}`,
-              display_name: "Owner A",
-            })
+            await clientA
+              .from("profiles")
+              .upsert(
+                {
+                  user_id: userAId,
+                  discord_user_id: discordIdA,
+                  display_name: "Owner A",
+                },
+                { onConflict: "user_id" },
+              )
+              .select("user_id, discord_user_id, display_name")
+              .single()
           ).error,
         ).toBeNull();
+
         expect(
           (
-            await clientB.from("profiles").insert({
-              user_id: userBId,
-              discord_user_id: `9000000000000002${suffix.slice(-4)}`,
-              display_name: "Owner B",
-            })
+            await clientB
+              .from("profiles")
+              .upsert(
+                {
+                  user_id: userBId,
+                  discord_user_id: discordIdB,
+                  display_name: "Owner B",
+                },
+                { onConflict: "user_id" },
+              )
+              .select("user_id, discord_user_id, display_name")
+              .single()
           ).error,
         ).toBeNull();
+
+        // Legitimate display_name update succeeds
+        expect(
+          (
+            await clientA
+              .from("profiles")
+              .update({ display_name: "Owner Alpha" })
+              .eq("user_id", userAId)
+          ).error,
+        ).toBeNull();
+
+        // Attempting to change immutable discord_user_id fails
+        const spoofDiscordId = await clientA
+          .from("profiles")
+          .update({ discord_user_id: "999999999999999999" })
+          .eq("user_id", userAId);
+        expect(spoofDiscordId.error).not.toBeNull();
+
+        // Direct DELETE on profiles is denied by least-privilege grants
+        const deleteOwnProfile = await clientA
+          .from("profiles")
+          .delete()
+          .eq("user_id", userAId);
+        expect(deleteOwnProfile.error).not.toBeNull();
+
+        // Cross-user profile read before sharing a guild returns empty
+        const readProfileBAsA = await clientA
+          .from("profiles")
+          .select("user_id")
+          .eq("user_id", userBId);
+        expect(readProfileBAsA.data).toEqual([]);
+
+        // 2. Direct table INSERT on guilds is denied; must use create_guild_with_owner RPC
+        const directGuildInsert = await clientA.from("guilds").insert({
+          name: "Bypass Guild",
+          slug: `bypass-${suffix}`,
+          region: "eu",
+          timezone: "Europe/Copenhagen",
+          owner_id: userAId,
+        });
+        expect(directGuildInsert.error).not.toBeNull();
 
         // Create Guild A and Guild B atomically
         const guildARes = await clientA.rpc("create_guild_with_owner", {
@@ -98,14 +180,22 @@ describe.skipIf(!hasSupabaseIntegrationEnv)(
         const guildAId = guildARes.data.id as string;
         const guildBId = guildBRes.data.id as string;
 
-        // 1. Two-guild read isolation: User A cannot see Guild B
+        // 3. Two-guild read & write isolation
         const readBAsA = await clientA
           .from("guilds")
           .select("id")
           .eq("id", guildBId);
+        expect(readBAsA.error).toBeNull();
         expect(readBAsA.data).toEqual([]);
 
-        // 2. Direct write / self-promotion blocked by RLS
+        const readBMembersAsA = await clientA
+          .from("guild_members")
+          .select("user_id")
+          .eq("guild_id", guildBId);
+        expect(readBMembersAsA.error).toBeNull();
+        expect(readBMembersAsA.data).toEqual([]);
+
+        // Direct self-promotion / guild hijack blocked at table grant + RLS level
         const selfPromote = await clientB.from("guild_members").insert({
           guild_id: guildAId,
           user_id: userBId,
@@ -113,7 +203,7 @@ describe.skipIf(!hasSupabaseIntegrationEnv)(
         });
         expect(selfPromote.error).not.toBeNull();
 
-        // 3. Invite User B into Guild A as raider
+        // 4. Invite User B into Guild A as raider
         const rawToken = generateInviteToken();
         const inviteCreate = await clientA.rpc("create_guild_invite", {
           p_guild_id: guildAId,
@@ -129,12 +219,20 @@ describe.skipIf(!hasSupabaseIntegrationEnv)(
         });
         expect(redeem.error).toBeNull();
 
-        // 4. Raider cannot view invites or audit_log or mutate settings
+        // 5. Raider cannot view invites or audit_log or mutate settings or escalate role
         const invitesAsRaider = await clientB
           .from("guild_invites")
           .select("id")
           .eq("guild_id", guildAId);
+        expect(invitesAsRaider.error).toBeNull();
         expect(invitesAsRaider.data).toEqual([]);
+
+        const auditAsRaider = await clientB
+          .from("audit_log")
+          .select("id")
+          .eq("guild_id", guildAId);
+        expect(auditAsRaider.error).toBeNull();
+        expect(auditAsRaider.data).toEqual([]);
 
         const updateAsRaider = await clientB.rpc("update_guild_settings", {
           p_guild_id: guildAId,
@@ -144,7 +242,14 @@ describe.skipIf(!hasSupabaseIntegrationEnv)(
         });
         expect(updateAsRaider.error).not.toBeNull();
 
-        // 5. Promote User B to officer; Officer still cannot transfer or delete
+        const escalateAsRaider = await clientB.rpc("update_member_role", {
+          p_guild_id: guildAId,
+          p_target_user_id: userBId,
+          p_new_role: "admin",
+        });
+        expect(escalateAsRaider.error).not.toBeNull();
+
+        // 6. Owner promotes User B to officer; Officer can read audit_log/invites but cannot transfer or delete
         expect(
           (
             await clientA.rpc("update_member_role", {
@@ -155,19 +260,32 @@ describe.skipIf(!hasSupabaseIntegrationEnv)(
           ).error,
         ).toBeNull();
 
+        const auditAsOfficer = await clientB
+          .from("audit_log")
+          .select("id")
+          .eq("guild_id", guildAId);
+        expect(auditAsOfficer.error).toBeNull();
+        expect((auditAsOfficer.data ?? []).length).toBeGreaterThan(0);
+
         const deleteAsOfficer = await clientB.rpc("delete_guild", {
           p_guild_id: guildAId,
           p_confirm_name: "Guild Alpha",
         });
         expect(deleteAsOfficer.error).not.toBeNull();
 
-        // 6. Owner cannot leave without transfer/delete
+        const removeOwnerAsOfficer = await clientB.rpc("remove_guild_member", {
+          p_guild_id: guildAId,
+          p_target_user_id: userAId,
+        });
+        expect(removeOwnerAsOfficer.error).not.toBeNull();
+
+        // 7. Owner cannot leave without transfer/delete
         const ownerLeave = await clientA.rpc("leave_guild", {
           p_guild_id: guildAId,
         });
         expect(ownerLeave.error).not.toBeNull();
 
-        // 7. Atomic ownership transfer (User A -> admin, User B -> owner)
+        // 8. Atomic ownership transfer (User A -> admin, User B -> owner)
         expect(
           (
             await clientA.rpc("transfer_guild_ownership", {
@@ -181,6 +299,7 @@ describe.skipIf(!hasSupabaseIntegrationEnv)(
           .from("guild_members")
           .select("user_id, role")
           .eq("guild_id", guildAId);
+        expect(rolesAfterTransfer.error).toBeNull();
         expect(rolesAfterTransfer.data).toEqual(
           expect.arrayContaining([
             { user_id: userAId, role: "admin" },
@@ -188,7 +307,14 @@ describe.skipIf(!hasSupabaseIntegrationEnv)(
           ]),
         );
 
-        // 8. New Owner deletes Guild A with exact confirmation
+        // Former owner (now admin) can no longer delete guild
+        const deleteAsFormerOwner = await clientA.rpc("delete_guild", {
+          p_guild_id: guildAId,
+          p_confirm_name: "Guild Alpha",
+        });
+        expect(deleteAsFormerOwner.error).not.toBeNull();
+
+        // 9. New Owner deletes Guild A with exact confirmation
         expect(
           (
             await clientB.rpc("delete_guild", {
@@ -202,6 +328,7 @@ describe.skipIf(!hasSupabaseIntegrationEnv)(
           .from("guilds")
           .select("id")
           .eq("id", guildAId);
+        expect(readDeleted.error).toBeNull();
         expect(readDeleted.data).toEqual([]);
       } finally {
         if (userAId) await admin.auth.admin.deleteUser(userAId);

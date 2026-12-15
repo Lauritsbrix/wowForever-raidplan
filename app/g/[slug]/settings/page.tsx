@@ -62,7 +62,7 @@ export default async function GuildSettingsPage({
   if (canViewAuditLog(role)) {
     const { data: rawAudit } = await supabase
       .from("audit_log")
-      .select("id, action, entity_type, created_at, profiles!inner(display_name)")
+      .select("id, action, entity_type, created_at, profiles(display_name)")
       .eq("guild_id", guild.id)
       .order("created_at", { ascending: false })
       .limit(20);
@@ -76,7 +76,7 @@ export default async function GuildSettingsPage({
         action: row.action,
         entityType: row.entity_type,
         createdAt: row.created_at,
-        actorName: profile?.display_name ?? "System",
+        actorName: profile?.display_name ?? "Former member",
       };
     });
   }

@@ -27,16 +27,16 @@ Portal: `https://discord.com/developers/applications`
    - No Privileged Gateway Intents required.
    - Prepare a test Discord server with two test accounts (DMs enabled vs. DMs disabled).
 
-## 3. Blizzard Battle.net API (Gate before Phase 2)
+## 3. Blizzard Battle.net API (Verified for Phase 2)
 
 Portal: `https://develop.battle.net/access/clients`
 
-1. Create an API client and store `BLIZZARD_CLIENT_ID` and `BLIZZARD_CLIENT_SECRET` in server-only env vars.
-2. Verify real authenticated calls for a known EU WoW Forever character:
-   - OAuth token endpoint: `https://oauth.battle.net/token` (`grant_type=client_credentials`)
-   - Candidate namespaces to confirm: `profile-forever-eu`, `static-forever-eu`, `dynamic-forever-eu`
-   - Confirm Character Profile Summary and Specializations payloads (active & alternative talent groups confirmed; derive specs from talent point distribution; do **not** implement equipment or item-level lookups), plus `404`, private profile, and rate-limit responses.
-3. Save anonymized JSON responses (no tokens) for commit under `tests/fixtures/armory/`.
+1. API client created and tested against a real EU PvP character; store `BLIZZARD_CLIENT_ID` and `BLIZZARD_CLIENT_SECRET` in server-only env vars.
+2. Verified contract details:
+   - Character lookup uses `first-name–surname` slugs without realms.
+   - Specializations endpoint returns active and alternative talent groups via `is_active` and `spent_points`; derive specs from talent point distribution.
+   - Do **not** implement equipment or item-level lookups.
+3. Save anonymized JSON responses (no tokens) under `tests/fixtures/armory/` for Phase 2 unit tests.
 
 ## 4. Vercel
 

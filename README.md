@@ -24,6 +24,7 @@ Multi-guild raid planning, character synchronization, deterministic raid draftin
 3. Apply database migrations to your Dev Supabase database (via Supabase CLI or SQL Editor):
    - `supabase/migrations/202612150001_phase1_core_schema.sql`
    - `supabase/migrations/202612150002_phase1_rls_and_rpcs.sql`
+   - `supabase/migrations/202612150003_phase1_permissions.sql`
 
 4. Start the local dev server:
    ```bash

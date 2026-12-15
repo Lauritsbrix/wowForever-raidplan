@@ -49,9 +49,14 @@ Forslag til sikker standard: kun owner kan ændre privilegerede roller. Transfer
 MVP understøtter disse tre raids. Ved oprettelse vælges raid fra kataloget; størrelse udfyldes automatisk og kan ikke ændres uafhængigt af raidtypen. Officers, admins og owners vælger dato, tid og øvrige krav. Templates kan genbruges, men må ikke ændre raidtypens størrelse. Brug stabile raidtype-ID'er (barrow_deeps, hyjal_summit, onyxias_lair). Ingen brugerdefinerede raidtyper i MVP uden senere godkendelse.
 
 ## 5. Armory — verificeret specializations-kontrakt (uden equipment/ilvl)
-Blizzard WoW Forever API-verifikation har bekræftet, at både aktive og alternative talent-grupper er tilgængelige via specializations-endpointet. Brug https://develop.battle.net/ og https://develop.battle.net/access/clients. Gem anonymiserede response fixtures for character lookup og specializations i repo; ingen tokens. Implementér ikke equipment- eller item-level-opslag.
+Blizzard WoW Forever API-verifikation har bekræftet:
+- Character lookup anvender `first-name–surname`-slugs uden realm.
+- Specializations-endpointet leverer både aktive og alternative talent-grupper via `is_active` og `spent_points`.
+- Specs udledes ud fra talent point distribution (`spent_points`). Implementér ikke equipment- eller item-level-opslag.
 
-Lav server-only ArmoryProvider med lookupCharacter, getSpecializations og refreshCharacter. Udled observerede specs ud fra talent point distribution i aktive og alternative talent-grupper. Normalisér til ekstern ID, region, navn, class, observerede talent-grupper/specs og fetched_at. Vis stale/error status; behold sidste gyldige snapshot ved fejl. Spec bekræftes/justeres af spilleren, fordi aktiv talent-gruppe ikke nødvendigvis svarer til ønsket raidrolle. Ingen scraping som skjult fallback. Hvis API fejler midlertidigt, behold sidste gyldige snapshot og vis tydelig fejlstatus.
+Brug https://develop.battle.net/ og https://develop.battle.net/access/clients. Gem anonymiserede response fixtures for character lookup og specializations i repo; ingen tokens.
+
+Lav server-only ArmoryProvider med lookupCharacter, getSpecializations og refreshCharacter. Udled observerede specs ud fra `is_active` og `spent_points` i aktive og alternative talent-grupper. Normalisér til ekstern ID, region, character-slug (`first-name-surname`), navn, class, observerede talent-grupper/specs og fetched_at. Vis stale/error status; behold sidste gyldige snapshot ved fejl. Spec bekræftes/justeres af spilleren, fordi aktiv talent-gruppe ikke nødvendigvis svarer til ønsket raidrolle. Ingen scraping som skjult fallback. Hvis API fejler midlertidigt, behold sidste gyldige snapshot og vis tydelig fejlstatus.
 
 Offentlig Armory-data beviser ikke character-ejerskab. MVP: officer kan godkende claims; unik character claim inden for guild, konflikt løses manuelt. Eventuel Battle.net account linking er senere scope.
 
