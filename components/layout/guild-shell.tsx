@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   ArrowLeftRight,
+  Calendar,
   LayoutDashboard,
   LogOut,
   Settings,
@@ -47,9 +48,16 @@ export function GuildShell({
     {
       href: basePath,
       label: "Overview",
-      shortLabel: "Overview",
+      shortLabel: "Home",
       icon: LayoutDashboard,
       active: pathname === basePath,
+    },
+    {
+      href: `${basePath}/raids`,
+      label: "Raids",
+      shortLabel: "Raids",
+      icon: Calendar,
+      active: pathname.startsWith(`${basePath}/raids`),
     },
     {
       href: `${basePath}/characters`,
@@ -173,6 +181,14 @@ export function GuildShell({
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-2">
+          <Link
+            href="/guilds"
+            aria-label="Switch guild"
+            title="Switch guild"
+            className="flex h-8 w-8 items-center justify-center rounded-full border border-white/10 bg-white/[0.04] text-[#a1a1aa] hover:text-[#f5f5f7]"
+          >
+            <ArrowLeftRight className="h-3.5 w-3.5" />
+          </Link>
           <RoleBadge role={role} />
           <form action={signOutAction}>
             <button
@@ -219,13 +235,6 @@ export function GuildShell({
             </Link>
           );
         })}
-        <Link
-          href="/guilds"
-          className="flex flex-col items-center justify-center gap-1 rounded-2xl py-2 text-[10px] font-medium text-[#8e8e98] transition-colors hover:text-[#f5f5f7]"
-        >
-          <ArrowLeftRight className="h-4 w-4" />
-          <span>Guilds</span>
-        </Link>
       </nav>
     </div>
   );

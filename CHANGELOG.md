@@ -2,7 +2,18 @@
 
 All notable changes to **WoW Forever Raid Manager** are documented in this file.
 
-## [Unreleased] — Phase 2: Characters & Armory
+## [Unreleased] — Phase 3: Raids & Deterministic Drafting
+
+### Added
+- Phase 3 SQL migration (`supabase/migrations/202612150005_phase3_raids.sql`):
+  - Read-only seeded `raid_types` catalog (`barrow_deeps` = 10, `hyjal_summit` = 20, `onyxias_lair` = 40; `group_size = 5`) enforced via `CHECK (size IN (10, 20, 40))` and composite FK `(raid_type_id, size)` on `raid_templates` and `raids`.
+  - `raid_signups` (unique `(raid_id, user_id)`), `raid_roster_versions` (separate `draft` and immutable `published` states), and `raid_slots` (unique user & slot per version + immutable `snapshot_json`).
+  - Forced RLS (draft rosters strictly hidden from Raiders), least-privilege SELECT-only table grants for `authenticated`, zero `anon` grants, and 8 hardened `SECURITY DEFINER` RPCs with optimistic concurrency (`p_expected_revision` / `REVISION_CONFLICT`).
+- Isolated spec-to-role module (`lib/wow/spec-roles.ts`) preserving verified-only Forever mappings without guessing unverified classes.
+- Pure deterministic constraint-matching raid draft engine (`lib/draft/engine.ts`) with augmenting-path matching (anti-greedy healer/tank protection), zero weights, zero `ilvl`, transparent bench reasons, unmet requirement reporting, and manual constraint validation.
+- `/g/[slug]/raids` (raid list, reusable templates, App Clip Create Raid & Create Template modals) and `/g/[slug]/raids/[id]` workspace (signup panel, 2/4/8 five-player group tables with `Name | Main spec | Off spec`, bench panel, manual swap/move/spec/lock modal, undo stack, edit raid modal, publish confirmation modal with warning disclosure, and concurrent-edit conflict handling).
+
+## [0.2.0] — 2026-12-15 — Phase 2: Characters & Armory (Approved)
 
 ### Fixed
 - Disambiguated PostgREST `characters` → `profiles` embed using explicit foreign-key hint `owner:profiles!characters_user_id_fkey(display_name)` in `features/characters/queries.ts` (resolving HTTP 300 / `PGRST201` caused by `characters.user_id` and `characters.claim_reviewed_by` both referencing `profiles`), and surfaced database errors in `/g/[slug]/characters` instead of silently rendering an empty state.

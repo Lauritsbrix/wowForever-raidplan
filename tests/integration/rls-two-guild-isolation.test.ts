@@ -32,6 +32,12 @@ describe.skipIf(!hasSupabaseIntegrationEnv)(
         "audit_log",
         "characters",
         "character_snapshots",
+        "raid_types",
+        "raid_templates",
+        "raids",
+        "raid_signups",
+        "raid_roster_versions",
+        "raid_slots",
       ]) {
         const res = await anonClient.from(table).select("*").limit(1);
         expect(res.error).not.toBeNull();
@@ -337,6 +343,83 @@ describe.skipIf(!hasSupabaseIntegrationEnv)(
         expect(failedSync.data.sync_status).toBe("error");
         expect(failedSync.data.main_spec).toBe("Retribution");
         expect(failedSync.data.fetched_at).toBe(originalFetchedAt);
+
+        // 5c. Phase 3 raids: catalog automatic size, signup, draft hidden from raider, optimistic concurrency, publish visible
+        const raidStart = new Date(Date.now() + 86_400_000).toISOString();
+        const raidDeadline = new Date(Date.now() + 43_200_000).toISOString();
+
+        const createdRaid = await clientA.rpc("create_raid", {
+          p_guild_id: guildAId,
+          p_raid_type_id: "barrow_deeps",
+          p_template_id: null,
+          p_name: "Barrow Deeps Test",
+          p_description: null,
+          p_start_at: raidStart,
+          p_signup_deadline: raidDeadline,
+          p_constraints_json: { roleQuotas: null, classConstraints: {} },
+        });
+        expect(createdRaid.error).toBeNull();
+        expect(createdRaid.data.size).toBe(10);
+        const raidAId = createdRaid.data.id as string;
+
+        // Raider B signs up with approved Paladin character
+        const signupB = await clientB.rpc("upsert_raid_signup", {
+          p_guild_id: guildAId,
+          p_raid_id: raidAId,
+          p_character_id: charId,
+          p_status: "going",
+          p_allow_offspec: true,
+          p_note: null,
+        });
+        expect(signupB.error).toBeNull();
+
+        // Owner A saves draft revision 2
+        const draftSave = await clientA.rpc("save_raid_draft_roster", {
+          p_guild_id: guildAId,
+          p_raid_id: raidAId,
+          p_expected_revision: 1,
+          p_slots_json: [
+            {
+              slotIndex: 0,
+              characterId: charId,
+              assignedSpec: "Retribution",
+              assignedRole: "dps",
+              locked: true,
+            },
+          ],
+        });
+        expect(draftSave.error).toBeNull();
+
+        // Stale revision conflict MUST be rejected
+        const staleSave = await clientA.rpc("save_raid_draft_roster", {
+          p_guild_id: guildAId,
+          p_raid_id: raidAId,
+          p_expected_revision: 1,
+          p_slots_json: [],
+        });
+        expect(staleSave.error?.message).toContain("REVISION_CONFLICT");
+
+        // Raider B cannot see unpublished draft versions via RLS
+        const draftAsRaider = await clientB
+          .from("raid_roster_versions")
+          .select("id")
+          .eq("raid_id", raidAId);
+        expect(draftAsRaider.data).toEqual([]);
+
+        // Owner A publishes revision 3 -> Raider B now sees published version
+        const published = await clientA.rpc("publish_raid_roster", {
+          p_guild_id: guildAId,
+          p_raid_id: raidAId,
+          p_expected_revision: 2,
+        });
+        expect(published.error).toBeNull();
+
+        const pubAsRaider = await clientB
+          .from("raid_roster_versions")
+          .select("id, state")
+          .eq("raid_id", raidAId);
+        expect(pubAsRaider.data).toHaveLength(1);
+        expect(pubAsRaider.data?.[0]?.state).toBe("published");
 
         // 6. Owner promotes User B to officer; Officer can read audit_log/invites but cannot transfer or delete
         expect(

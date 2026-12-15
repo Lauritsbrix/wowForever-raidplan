@@ -1,6 +1,7 @@
 import Link from "next/link";
 import {
   ArrowRight,
+  Calendar,
   Clock3,
   FileText,
   Settings,
@@ -29,17 +30,23 @@ export default async function GuildOverviewPage({
   const { slug } = await params;
   const { supabase, guild, role } = await requireGuildContext(slug);
 
-  const [{ count: memberCount }, { count: characterCount }] = await Promise.all([
-    supabase
-      .from("guild_members")
-      .select("*", { count: "exact", head: true })
-      .eq("guild_id", guild.id),
-    supabase
-      .from("characters")
-      .select("*", { count: "exact", head: true })
-      .eq("guild_id", guild.id)
-      .eq("claim_status", "approved"),
-  ]);
+  const [{ count: memberCount }, { count: characterCount }, { count: raidCount }] =
+    await Promise.all([
+      supabase
+        .from("guild_members")
+        .select("*", { count: "exact", head: true })
+        .eq("guild_id", guild.id),
+      supabase
+        .from("characters")
+        .select("*", { count: "exact", head: true })
+        .eq("guild_id", guild.id)
+        .eq("claim_status", "approved"),
+      supabase
+        .from("raids")
+        .select("*", { count: "exact", head: true })
+        .eq("guild_id", guild.id)
+        .neq("status", "cancelled"),
+    ]);
 
   return (
     <div className="space-y-6">
@@ -76,8 +83,8 @@ export default async function GuildOverviewPage({
             <StatusStepper
               steps={[
                 { label: "Guild & RBAC", state: "complete" },
-                { label: "Armory Sync", state: "current" },
-                { label: "Raid Draft", state: "upcoming" },
+                { label: "Armory Sync", state: "complete" },
+                { label: "Raid Draft", state: "current" },
                 { label: "Reminders", state: "upcoming" },
               ]}
             />
@@ -87,33 +94,42 @@ export default async function GuildOverviewPage({
         <Card>
           <CardHeader>
             <div>
-              <CardTitle>Roster &amp; Characters</CardTitle>
-              <CardDescription>Members &amp; approved characters</CardDescription>
+              <CardTitle>Guild Snapshot</CardTitle>
+              <CardDescription>Members, characters &amp; active raids</CardDescription>
             </div>
             <Users className="h-4 w-4 text-[#0a84ff]" />
           </CardHeader>
-          <CardContent className="grid grid-cols-2 gap-3">
+          <CardContent className="grid grid-cols-3 gap-2">
             <div>
-              <p className="tabular-nums text-3xl font-bold tracking-[-0.03em] text-[#f5f5f7]">
+              <p className="tabular-nums text-2xl font-bold tracking-[-0.03em] text-[#f5f5f7]">
                 {memberCount ?? 1}
               </p>
-              <p className="mt-0.5 text-xs text-[#6e6e76]">Members</p>
+              <p className="mt-0.5 text-[11px] text-[#6e6e76]">Members</p>
             </div>
             <div>
-              <p className="tabular-nums text-3xl font-bold tracking-[-0.03em] text-[#f5f5f7]">
+              <p className="tabular-nums text-2xl font-bold tracking-[-0.03em] text-[#f5f5f7]">
                 {characterCount ?? 0}
               </p>
-              <p className="mt-0.5 text-xs text-[#6e6e76]">Characters</p>
+              <p className="mt-0.5 text-[11px] text-[#6e6e76]">Chars</p>
+            </div>
+            <div>
+              <p className="tabular-nums text-2xl font-bold tracking-[-0.03em] text-[#f5f5f7]">
+                {raidCount ?? 0}
+              </p>
+              <p className="mt-0.5 text-[11px] text-[#6e6e76]">Raids</p>
             </div>
           </CardContent>
           <CardFooter>
             <Button asChild size="sm" variant="secondary">
-              <Link href={`/g/${guild.slug}/members`}>Members</Link>
-            </Button>
-            <Button asChild size="sm">
               <Link href={`/g/${guild.slug}/characters`}>
                 <Swords className="h-3.5 w-3.5" />
-                Characters
+                Chars
+              </Link>
+            </Button>
+            <Button asChild size="sm">
+              <Link href={`/g/${guild.slug}/raids`}>
+                <Calendar className="h-3.5 w-3.5" />
+                Raids
                 <ArrowRight className="h-3.5 w-3.5" />
               </Link>
             </Button>
@@ -158,7 +174,12 @@ export default async function GuildOverviewPage({
               <Clock3 className="h-3.5 w-3.5" />
               {guild.timezone}
             </span>
-            <span>Phase 3</span>
+            <Link
+              href={`/g/${guild.slug}/raids`}
+              className="font-medium text-[#0a84ff] hover:underline"
+            >
+              Open Raids →
+            </Link>
           </CardFooter>
         </Card>
 

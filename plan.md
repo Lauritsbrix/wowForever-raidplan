@@ -167,12 +167,12 @@ Miljøvariabler (navne foreslået): NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABA
 - [x] Owner transfer og delete flow. Gate: to-guild isolation og login E2E bestået.
 ### Fase 2 — characters (Gemini)
 - [x] Armory adapter, import preview, manual specs, claim approval, refresh/cache og error states (verificerede Forever-endpoints, `is_active`/`spent_points`, ingen equipment/`ilvl`, tests først).
-- [ ] Gate: real import på Dev/Vercel efter `202612150004_phase2_characters.sql` + `BLIZZARD_CLIENT_ID`/`BLIZZARD_CLIENT_SECRET` er opsat; stale data, 404/private errors og full profile fixture verificeres.
+- [x] Gate: live import, refresh, manual specs og character visibility godkendt (second-account claim approval test udskudt).
 ### Fase 3 — raids (Gemini)
-- [ ] Seed fast raidkatalog, automatisk størrelse ved raidvalg og validering af raidtype/størrelse.
-- [ ] Templates, raid CRUD, signup deadlines, signup flow, role/class constraints.
-- [ ] Pure draft engine, groups, bench, swap, locks, undo, revision og publish.
-- [ ] Gate: deterministisk output, ingen dubletter, umulige constraints vises, samtidige edits håndteres.
+- [x] Seed fast raidkatalog (`barrow_deeps`, `hyjal_summit`, `onyxias_lair`), automatisk størrelse ved raidvalg og validering af raidtype/størrelse i UI, server og DB.
+- [x] Templates, raid CRUD, signup deadlines, signup flow, role/class constraints.
+- [x] Pure deterministisk draft engine (uden weights og uden ilvl, isoleret spec-to-role resolver), groups (5 pr. gruppe, `Name | Main spec | Off spec`), bench, swap, locks, undo, revision og publish.
+- [ ] Gate: live verificering på Dev Supabase + Vercel efter `202612150005_phase3_raids.sql` er kørt; fuld Forever class/spec-to-role tabel fra ChatGPT-undersøgelse kobles på `lib/wow/spec-roles.ts`.
 ### Fase 4 — consumes og Discord (Gemini + ChatGPT)
 - [ ] Consume editor, preview og personalized matching.
 - [ ] Bot installation, channel verification, test DM, notification outbox og cron.

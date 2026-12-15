@@ -26,6 +26,7 @@ Multi-guild raid planning, character synchronization, deterministic raid draftin
    - `supabase/migrations/202612150002_phase1_rls_and_rpcs.sql`
    - `supabase/migrations/202612150003_phase1_permissions.sql`
    - `supabase/migrations/202612150004_phase2_characters.sql`
+   - `supabase/migrations/202612150005_phase3_raids.sql`
 
 4. Start the local dev server:
    ```bash
