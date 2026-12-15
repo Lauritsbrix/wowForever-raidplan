@@ -2,7 +2,7 @@
 
 All notable changes to **WoW Forever Raid Manager** are documented in this file.
 
-## [Unreleased] — Phase 1: Foundation
+## [0.1.0] — 2026-12-15 — Phase 1: Foundation (Passed)
 
 ### Changed
 - Removed item level (`ilvl`) and equipment lookups from all product requirements, raid drafting tie-break rules, database schemas, and UI specifications (`plan.md`, `rapport.md`, `docs/decisions.md`, `docs/infrastructure.md`) following Blizzard WoW Forever API verification confirming active and alternative talent groups on the specializations endpoint.
