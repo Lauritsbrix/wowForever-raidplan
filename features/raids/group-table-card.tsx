@@ -4,6 +4,7 @@ import * as React from "react";
 import { Lock, SlidersHorizontal, Unlock } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { WowClassIcon, WowSpecIcon } from "@/components/ui/wow-icons";
 import type { DraftRosterSlot } from "@/lib/draft/engine";
 import { getWowClassColor } from "@/lib/wow/class-colors";
 
@@ -75,11 +76,7 @@ export function GroupTableCard({
                   ) : (
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5">
-                        <span
-                          aria-hidden="true"
-                          className="h-2 w-2 shrink-0 rounded-full"
-                          style={{ backgroundColor: classColor }}
-                        />
+                        <WowClassIcon className={slot.className} size={18} />
                         <span
                           className="truncate font-semibold"
                           style={{ color: classColor }}
@@ -127,15 +124,29 @@ export function GroupTableCard({
                 </div>
 
                 {/* Main spec */}
-                <div className="col-span-3 min-w-0 truncate text-[#d4d4dc]">
-                  {slot.mainSpec ?? "—"}
+                <div className="col-span-3 flex min-w-0 items-center gap-1.5 text-[#d4d4dc]">
+                  {slot.className && slot.mainSpec ? (
+                    <WowSpecIcon
+                      className={slot.className}
+                      specName={slot.mainSpec}
+                      size={15}
+                    />
+                  ) : null}
+                  <span className="truncate">{slot.mainSpec ?? "—"}</span>
                 </div>
 
                 {/* Off spec */}
                 <div
-                  className={`${editable ? "col-span-2" : "col-span-3"} min-w-0 truncate text-[#8e8e98]`}
+                  className={`${editable ? "col-span-2" : "col-span-3"} flex min-w-0 items-center gap-1 text-[#8e8e98]`}
                 >
-                  {slot.offSpec ?? "—"}
+                  {slot.className && slot.offSpec ? (
+                    <WowSpecIcon
+                      className={slot.className}
+                      specName={slot.offSpec}
+                      size={14}
+                    />
+                  ) : null}
+                  <span className="truncate">{slot.offSpec ?? "—"}</span>
                 </div>
 
                 {/* Row Actions (no drag-and-drop required) */}

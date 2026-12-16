@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input, Label, Select } from "@/components/ui/form-controls";
 import { ErrorBanner } from "@/components/ui/states";
+import { WowClassIcon, WowSpecIcon } from "@/components/ui/wow-icons";
 import {
   previewArmoryCharacterAction,
   registerCharacterAction,
@@ -15,6 +16,10 @@ import {
 import { GUILD_REGIONS } from "@/features/guilds/schemas";
 import type { RefreshedArmoryCharacter } from "@/lib/armory/provider";
 import { getWowClassColor } from "@/lib/wow/class-colors";
+import {
+  getForeverSpecsForClass,
+  requiresExplicitRoleSelection,
+} from "@/lib/wow/forever-catalog";
 
 interface ImportCharacterModalProps {
   guildId: string;
@@ -119,7 +124,26 @@ export function ImportCharacterModal({
     router.refresh();
   }
 
-  const specSuggestions = preview?.specializationAnalysis.availableSpecNames ?? [];
+  const specSuggestions = React.useMemo(() => {
+    if (!preview) return [];
+    const catalogSpecs = getForeverSpecsForClass(preview.className).map(
+      (s) => s.name,
+    );
+    const observedSpecs = preview.specializationAnalysis.availableSpecNames;
+    return Array.from(new Set([...catalogSpecs, ...observedSpecs]));
+  }, [preview]);
+
+  const feralRoleNotice = Boolean(
+    preview &&
+      (requiresExplicitRoleSelection({
+        className: preview.className,
+        specName: mainSpec,
+      }) ||
+        requiresExplicitRoleSelection({
+          className: preview.className,
+          specName: offSpec,
+        })),
+  );
 
   return (
     <AppClipDialog
@@ -230,13 +254,7 @@ export function ImportCharacterModal({
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
-                  <span
-                    aria-hidden="true"
-                    className="h-2.5 w-2.5 shrink-0 rounded-full"
-                    style={{
-                      backgroundColor: getWowClassColor(preview.className),
-                    }}
-                  />
+                  <WowClassIcon className={preview.className} size={22} />
                   <p className="truncate text-sm font-semibold text-[#f5f5f7]">
                     {preview.name} {preview.surname}
                   </p>
@@ -281,7 +299,15 @@ export function ImportCharacterModal({
                     className="rounded-xl border border-white/[0.07] bg-[#18181f] px-3 py-2 text-xs"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-semibold text-[#f5f5f7]">
+                      <span className="inline-flex items-center gap-1.5 font-semibold text-[#f5f5f7]">
+                        {group.detectedSpec ? (
+                          <WowSpecIcon
+                            specId={group.detectedSpecId}
+                            className={preview.className}
+                            specName={group.detectedSpec}
+                            size={16}
+                          />
+                        ) : null}
                         {group.isActive ? "Active" : "Alternative"}:{" "}
                         {group.detectedSpec ?? "Ambiguous"}
                       </span>
@@ -318,7 +344,19 @@ export function ImportCharacterModal({
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
-              <Label htmlFor="confirm-main-spec">Main spec (required)</Label>
+              <Label
+                htmlFor="confirm-main-spec"
+                className="flex items-center gap-1.5"
+              >
+                {mainSpec ? (
+                  <WowSpecIcon
+                    className={preview.className}
+                    specName={mainSpec}
+                    size={15}
+                  />
+                ) : null}
+                Main spec (required)
+              </Label>
               <Input
                 id="confirm-main-spec"
                 list="observed-spec-options"
@@ -331,7 +369,19 @@ export function ImportCharacterModal({
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="confirm-off-spec">Off spec (optional)</Label>
+              <Label
+                htmlFor="confirm-off-spec"
+                className="flex items-center gap-1.5"
+              >
+                {offSpec ? (
+                  <WowSpecIcon
+                    className={preview.className}
+                    specName={offSpec}
+                    size={15}
+                  />
+                ) : null}
+                Off spec (optional)
+              </Label>
               <Input
                 id="confirm-off-spec"
                 list="observed-spec-options"
@@ -342,6 +392,13 @@ export function ImportCharacterModal({
               />
             </div>
           </div>
+
+          {feralRoleNotice ? (
+            <div className="rounded-2xl border border-[#9d6bff]/30 bg-[#9d6bff]/10 px-3.5 py-2.5 text-xs text-[#d7c4ff]">
+              <strong>Feral Combat</strong> supports both Tank and DPS roles — no
+              role is assumed automatically.
+            </div>
+          ) : null}
 
           {specSuggestions.length > 0 ? (
             <datalist id="observed-spec-options">

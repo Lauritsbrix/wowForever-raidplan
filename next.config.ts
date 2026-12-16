@@ -17,6 +17,11 @@ const nextConfig: NextConfig = {
         protocol: "https",
         hostname: "cdn.discordapp.com",
       },
+      {
+        protocol: "https",
+        hostname: "render.worldofwarcraft.com",
+        pathname: "/forever-eu/icons/56/**",
+      },
     ],
   },
   async headers() {

@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/card";
 import { Input, Select } from "@/components/ui/form-controls";
 import { ErrorBanner } from "@/components/ui/states";
+import { WowClassIcon } from "@/components/ui/wow-icons";
 import {
   saveRaidConsumeRulesAction,
   toggleConsumeCheckAction,
@@ -596,16 +597,22 @@ export function RaidConsumesPanel({
                         className="flex flex-col gap-1.5 py-2.5 sm:flex-row sm:items-center sm:justify-between"
                       >
                         <div className="min-w-0">
-                          <p className="truncate text-xs font-semibold text-[#f5f5f7]">
-                            {target.characterName}{" "}
-                            <span className="font-normal text-[#8e8e98]">
-                              ({target.className} ·{" "}
-                              {target.assignedRole
-                                ? target.assignedRole.toUpperCase()
-                                : "Role unknown"}
-                              )
-                            </span>
-                          </p>
+                          <div className="flex items-center gap-1.5">
+                            <WowClassIcon
+                              className={target.className}
+                              size={16}
+                            />
+                            <p className="truncate text-xs font-semibold text-[#f5f5f7]">
+                              {target.characterName}{" "}
+                              <span className="font-normal text-[#8e8e98]">
+                                ({target.className} ·{" "}
+                                {target.assignedRole
+                                  ? target.assignedRole.toUpperCase()
+                                  : "Role unknown"}
+                                )
+                              </span>
+                            </p>
+                          </div>
                           <p className="mt-0.5 truncate text-[11px] text-[#6e6e76]">
                             {applicable.length > 0
                               ? applicable

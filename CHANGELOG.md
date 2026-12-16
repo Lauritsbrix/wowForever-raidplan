@@ -2,6 +2,16 @@
 
 All notable changes to **WoW Forever Raid Manager** are documented in this file.
 
+## [Unreleased] — Phase 6A (Slice 0): Verified Forever Class/Spec Catalog & Icons
+
+### Added
+- Production WoW Forever (EU) catalog (`lib/wow/forever-catalog.ts`) derived from ChatGPT's verified Blizzard `static-forever-eu` fixtures (`4d4cc49`) without runtime dependency on `tests/fixtures/`: all 9 playable classes (`classId`), 27 unique specializations (`specId`), and 36 official 56×56 icon URLs, disambiguating shared names (`Holy`, `Protection`, `Restoration`) and shared icon URLs strictly by official ID and class, and flagging Druid `Feral Combat` (`134`) for explicit Tank/DPS selection.
+- Restricted Next.js `images.remotePatterns` in `next.config.ts` to `https://render.worldofwarcraft.com/forever-eu/icons/56/**`.
+- Reusable verified icon components (`components/ui/wow-icons.tsx`: `WowClassIcon`, `WowSpecIcon`) with automatic class-colored monogram fallbacks when icons are unavailable.
+- Integrated verified class & specialization icons across character import preview, character management & claim approval cards, guild dashboard, raid signup selector, raid groups & published rosters, bench list, slot adjustment modal, and consume readiness preview.
+- Preserved `detectedSpecId` in `lib/armory/spec-detection.ts` while keeping role detection strictly limited to API-verified Paladin specs (never inventing unverified roles from static endpoints).
+- Unit test suite (`tests/unit/forever-catalog-production.test.ts`) validating parity with Blizzard fixtures, ID disambiguation, `next.config.ts` path restrictions, and zero fabricated roles.
+
 ## [Unreleased] — Phase 5: Release Readiness & Hardening (Pending Owner Approval)
 
 ### Added

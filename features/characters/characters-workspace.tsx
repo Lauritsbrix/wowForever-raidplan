@@ -24,6 +24,7 @@ import {
 } from "@/components/ui/card";
 import { Input, Label } from "@/components/ui/form-controls";
 import { EmptyStateCard, ErrorBanner } from "@/components/ui/states";
+import { WowClassIcon, WowSpecIcon } from "@/components/ui/wow-icons";
 import {
   deleteCharacterAction,
   refreshCharacterAction,
@@ -33,6 +34,7 @@ import {
 import { ImportCharacterModal } from "@/features/characters/import-character-modal";
 import { isStaffRole, type GuildRole } from "@/lib/auth/permissions";
 import { getWowClassColor } from "@/lib/wow/class-colors";
+import { getForeverSpecsForClass } from "@/lib/wow/forever-catalog";
 
 export interface GuildCharacterItem {
   id: string;
@@ -258,11 +260,7 @@ export function CharactersWorkspace({
               >
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span
-                      aria-hidden="true"
-                      className="h-2.5 w-2.5 shrink-0 rounded-full"
-                      style={{ backgroundColor: getWowClassColor(char.className) }}
-                    />
+                    <WowClassIcon className={char.className} size={20} />
                     <span className="font-semibold text-[#f5f5f7]">
                       {char.name} {char.surname}
                     </span>
@@ -273,13 +271,31 @@ export function CharactersWorkspace({
                       {char.className}
                     </span>
                   </div>
-                  <p className="mt-1 text-xs text-[#a1a1aa]">
-                    Claimed by{" "}
-                    <strong className="text-[#f5f5f7]">
-                      {char.ownerDisplayName}
-                    </strong>{" "}
-                    · Main: {char.mainSpec}
-                    {char.offSpec ? ` · Off: ${char.offSpec}` : ""}
+                  <p className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-[#a1a1aa]">
+                    <span>
+                      Claimed by{" "}
+                      <strong className="text-[#f5f5f7]">
+                        {char.ownerDisplayName}
+                      </strong>
+                    </span>
+                    <span>·</span>
+                    <WowSpecIcon
+                      className={char.className}
+                      specName={char.mainSpec}
+                      size={14}
+                    />
+                    <span>Main: {char.mainSpec}</span>
+                    {char.offSpec ? (
+                      <>
+                        <span>·</span>
+                        <WowSpecIcon
+                          className={char.className}
+                          specName={char.offSpec}
+                          size={14}
+                        />
+                        <span>Off: {char.offSpec}</span>
+                      </>
+                    ) : null}
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
@@ -344,11 +360,7 @@ export function CharactersWorkspace({
               >
                 <div className="min-w-0 space-y-1.5">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span
-                      aria-hidden="true"
-                      className="h-2.5 w-2.5 shrink-0 rounded-full"
-                      style={{ backgroundColor: getWowClassColor(char.className) }}
-                    />
+                    <WowClassIcon className={char.className} size={22} />
                     <span className="text-sm font-semibold text-[#f5f5f7]">
                       {char.name} {char.surname}
                     </span>
@@ -366,13 +378,30 @@ export function CharactersWorkspace({
                     />
                   </div>
 
-                  <p className="text-xs text-[#d4d4dc]">
-                    Main spec:{" "}
-                    <strong className="text-[#f5f5f7]">{char.mainSpec}</strong>
-                    {" · "}Off spec:{" "}
-                    <strong className="text-[#f5f5f7]">
-                      {char.offSpec ?? "—"}
-                    </strong>
+                  <p className="flex flex-wrap items-center gap-1.5 text-xs text-[#d4d4dc]">
+                    <WowSpecIcon
+                      className={char.className}
+                      specName={char.mainSpec}
+                      size={15}
+                    />
+                    <span>
+                      Main spec:{" "}
+                      <strong className="text-[#f5f5f7]">{char.mainSpec}</strong>
+                    </span>
+                    <span className="text-[#8a8a94]">·</span>
+                    {char.offSpec ? (
+                      <WowSpecIcon
+                        className={char.className}
+                        specName={char.offSpec}
+                        size={15}
+                      />
+                    ) : null}
+                    <span>
+                      Off spec:{" "}
+                      <strong className="text-[#f5f5f7]">
+                        {char.offSpec ?? "—"}
+                      </strong>
+                    </span>
                   </p>
 
                   <p className="text-[11px] text-[#6e6e76]">
@@ -461,13 +490,7 @@ export function CharactersWorkspace({
                 >
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span
-                        aria-hidden="true"
-                        className="h-2.5 w-2.5 shrink-0 rounded-full"
-                        style={{
-                          backgroundColor: getWowClassColor(char.className),
-                        }}
-                      />
+                      <WowClassIcon className={char.className} size={20} />
                       <span className="text-sm font-semibold text-[#f5f5f7]">
                         {char.name} {char.surname}
                       </span>
@@ -477,13 +500,29 @@ export function CharactersWorkspace({
                       >
                         {char.className}
                       </span>
-                      <span className="text-xs text-[#6e6e76]">
+                      <span className="text-xs text-[#8a8a94]">
                         ({char.ownerDisplayName})
                       </span>
                     </div>
-                    <p className="mt-0.5 text-xs text-[#a1a1aa]">
-                      Main: <strong className="text-[#f5f5f7]">{char.mainSpec}</strong>
-                      {" · "}Off: {char.offSpec ?? "—"}
+                    <p className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-[#a1a1aa]">
+                      <WowSpecIcon
+                        className={char.className}
+                        specName={char.mainSpec}
+                        size={14}
+                      />
+                      <span>
+                        Main:{" "}
+                        <strong className="text-[#f5f5f7]">{char.mainSpec}</strong>
+                      </span>
+                      <span>·</span>
+                      {char.offSpec ? (
+                        <WowSpecIcon
+                          className={char.className}
+                          specName={char.offSpec}
+                          size={14}
+                        />
+                      ) : null}
+                      <span>Off: {char.offSpec ?? "—"}</span>
                     </p>
                   </div>
 
@@ -539,9 +578,19 @@ export function CharactersWorkspace({
       >
         <form onSubmit={handleSaveSpecs} className="space-y-4">
           <div className="space-y-1.5">
-            <Label htmlFor="edit-main-spec">Main spec</Label>
+            <Label htmlFor="edit-main-spec" className="flex items-center gap-1.5">
+              {editing && editMainSpec ? (
+                <WowSpecIcon
+                  className={editing.className}
+                  specName={editMainSpec}
+                  size={15}
+                />
+              ) : null}
+              Main spec
+            </Label>
             <Input
               id="edit-main-spec"
+              list="edit-class-spec-options"
               required
               minLength={2}
               maxLength={40}
@@ -550,15 +599,32 @@ export function CharactersWorkspace({
             />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="edit-off-spec">Off spec (optional)</Label>
+            <Label htmlFor="edit-off-spec" className="flex items-center gap-1.5">
+              {editing && editOffSpec ? (
+                <WowSpecIcon
+                  className={editing.className}
+                  specName={editOffSpec}
+                  size={15}
+                />
+              ) : null}
+              Off spec (optional)
+            </Label>
             <Input
               id="edit-off-spec"
+              list="edit-class-spec-options"
               maxLength={40}
               placeholder="Leave blank if none"
               value={editOffSpec}
               onChange={(e) => setEditOffSpec(e.target.value)}
             />
           </div>
+          {editing ? (
+            <datalist id="edit-class-spec-options">
+              {getForeverSpecsForClass(editing.className).map((spec) => (
+                <option key={spec.id} value={spec.name} />
+              ))}
+            </datalist>
+          ) : null}
           <div className="flex items-center justify-end gap-2 border-t border-white/[0.08] pt-4">
             <Button
               type="button"

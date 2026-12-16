@@ -19,6 +19,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { RoleBadge } from "@/components/ui/role-badge";
+import { WowClassIcon, WowSpecIcon } from "@/components/ui/wow-icons";
 import { loadRaidConsumeData } from "@/features/consumes/queries";
 import { requireGuildContext } from "@/lib/auth/session";
 import {
@@ -383,13 +384,7 @@ export default async function GuildOverviewPage({
                   >
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
-                        <span
-                          aria-hidden="true"
-                          className="h-2 w-2 shrink-0 rounded-full"
-                          style={{
-                            backgroundColor: getWowClassColor(char.class_name),
-                          }}
-                        />
+                        <WowClassIcon className={char.class_name} size={18} />
                         <span className="truncate font-semibold text-[#f5f5f7]">
                           {char.name} {char.surname}
                         </span>
@@ -400,9 +395,24 @@ export default async function GuildOverviewPage({
                           {char.class_name}
                         </span>
                       </div>
-                      <p className="mt-0.5 text-[11px] text-[#a1a1aa]">
-                        Main: {char.main_spec}
-                        {char.off_spec ? ` · Off: ${char.off_spec}` : ""}
+                      <p className="mt-1 flex flex-wrap items-center gap-1 text-[11px] text-[#a1a1aa]">
+                        <WowSpecIcon
+                          className={char.class_name}
+                          specName={char.main_spec}
+                          size={13}
+                        />
+                        <span>Main: {char.main_spec}</span>
+                        {char.off_spec ? (
+                          <>
+                            <span>·</span>
+                            <WowSpecIcon
+                              className={char.class_name}
+                              specName={char.off_spec}
+                              size={13}
+                            />
+                            <span>Off: {char.off_spec}</span>
+                          </>
+                        ) : null}
                       </p>
                     </div>
                     <Badge

@@ -189,6 +189,12 @@ Miljøvariabler (server-only undtagen `NEXT_PUBLIC_*`): `NEXT_PUBLIC_SUPABASE_UR
 - [ ] Real guild pilot og resterende manuelle live-verificeringer (second-account claim approval, multi-player swaps, 40-mands roster QA, rigtig blokeret DM).
 - [ ] Production Supabase migrations (`0001`–`202612160002`), restricted `discord_bot_runtime`, Production Discord app/bot + slash commands, Vercel Production env vars og production redirect URLs (ChatGPT + ejer — ingen cron).
 - [ ] Gate: alle acceptkriterier nedenfor og production-launch godkendt af ejer.
+### Fase 6 — udvidet raid management & smart bench (i gang — afventer godkendelse af OD-1..OD-7 for schema-slices)
+- [x] Fase 6A (Slice 0): Verificeret WoW Forever EU static class/specialization-katalog (`4d4cc49`: 9 classes, 27 unikke spec-IDs, 36 officielle 56×56 ikoner) integreret i produktionsmodul (`lib/wow/forever-catalog.ts`), `next.config.ts` image-restriktion og UI-komponenter med fallback på tværs af characters, dashboard, raid signup, groups, bench og rosters.
+- [ ] Fase 6A (Slice 1): Manuel main/off role-valg, eksplicit Feral Combat Tank/DPS valg, signup-role snapshots, role-change audit & officer dashboard-notifikationer.
+- [ ] Fase 6B–6C: Visual Raid Builder (drag-and-drop + keyboard/touch, bench under grupper), fjernelse af individuelle slot-locks, 3-valg Redraft (`placement_source`), samt gemte gruppepræferencer pr. raidtype.
+- [ ] Fase 6D–6G: Samlet Approve & Publish, Reopen med RLS-skjult website-roster, Discord fejlhåndtering/Retry, post-approval withdraw-only, automatisk bench replacement med privat `Reserved`-tilstand og fuldt officer notification-dashboard.
+- [ ] Fase 6H–6J: Fair bench history (8 raids, raid-start historik uden cron), fuld 40-mands testdækning og live-verificering.
 
 ## 14. Definition of done
 - Discord login fungerer på localhost og production; logout og session expiry virker.

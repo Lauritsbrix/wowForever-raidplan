@@ -31,6 +31,7 @@ import {
 import { Input, Label, Select } from "@/components/ui/form-controls";
 import { ErrorBanner } from "@/components/ui/states";
 import { StatusStepper } from "@/components/ui/status-stepper";
+import { WowClassIcon, WowSpecIcon } from "@/components/ui/wow-icons";
 import {
   cancelRaidAction,
   publishRaidRosterAction,
@@ -1000,6 +1001,44 @@ export function RaidWorkspace({
                         </option>
                       ))}
                     </Select>
+                    {(() => {
+                      const chosen = myCharacters.find(
+                        (c) => c.id === signupCharId,
+                      );
+                      if (!chosen) return null;
+                      return (
+                        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-white/[0.07] bg-[#121217] px-2.5 py-2 text-[11px] text-[#a1a1aa]">
+                          <WowClassIcon className={chosen.className} size={18} />
+                          <span
+                            className="font-semibold"
+                            style={{
+                              color: getWowClassColor(chosen.className),
+                            }}
+                          >
+                            {chosen.className}
+                          </span>
+                          <span className="inline-flex items-center gap-1 text-[#d4d4dc]">
+                            <WowSpecIcon
+                              className={chosen.className}
+                              specName={chosen.mainSpec}
+                              size={14}
+                            />
+                            {chosen.mainSpec}
+                          </span>
+                          {chosen.offSpec ? (
+                            <span className="inline-flex items-center gap-1">
+                              <span>/</span>
+                              <WowSpecIcon
+                                className={chosen.className}
+                                specName={chosen.offSpec}
+                                size={14}
+                              />
+                              {chosen.offSpec}
+                            </span>
+                          ) : null}
+                        </div>
+                      );
+                    })()}
                   </div>
 
                   <div className="space-y-1">
@@ -1086,24 +1125,37 @@ export function RaidWorkspace({
                     >
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
+                          <WowClassIcon className={entry.className} size={18} />
                           <span
-                            aria-hidden="true"
-                            className="h-2 w-2 shrink-0 rounded-full"
+                            className="truncate font-semibold"
                             style={{
-                              backgroundColor: getWowClassColor(
-                                entry.className,
-                              ),
+                              color: getWowClassColor(entry.className),
                             }}
-                          />
-                          <span className="truncate font-semibold text-[#f5f5f7]">
+                          >
                             {entry.characterName}
                           </span>
                         </div>
-                        <p className="mt-0.5 text-[11px] text-[#8e8e98]">
-                          {entry.mainSpec}
-                          {entry.offSpec
-                            ? ` / ${entry.offSpec}${entry.allowOffspec ? " ✓" : ""}`
-                            : ""}
+                        <p className="mt-1 flex flex-wrap items-center gap-1 text-[11px] text-[#8e8e98]">
+                          <WowSpecIcon
+                            className={entry.className}
+                            specName={entry.mainSpec}
+                            size={13}
+                          />
+                          <span>{entry.mainSpec}</span>
+                          {entry.offSpec ? (
+                            <>
+                              <span>/</span>
+                              <WowSpecIcon
+                                className={entry.className}
+                                specName={entry.offSpec}
+                                size={13}
+                              />
+                              <span>
+                                {entry.offSpec}
+                                {entry.allowOffspec ? " ✓" : ""}
+                              </span>
+                            </>
+                          ) : null}
                         </p>
                       </div>
                       <Badge
@@ -1178,6 +1230,32 @@ export function RaidWorkspace({
 
           {slotCharId ? (
             <>
+              {(() => {
+                const chosen = assignableCharacters.find(
+                  (c) => c.id === slotCharId,
+                );
+                if (!chosen) return null;
+                return (
+                  <div className="flex flex-wrap items-center gap-2 rounded-xl border border-white/[0.08] bg-[#121217] px-3 py-2 text-xs">
+                    <WowClassIcon className={chosen.className} size={20} />
+                    <span
+                      className="font-semibold"
+                      style={{ color: getWowClassColor(chosen.className) }}
+                    >
+                      {chosen.label}
+                    </span>
+                    <span className="text-[#8a8a94]">·</span>
+                    <span className="inline-flex items-center gap-1.5 text-[#d4d4dc]">
+                      <WowSpecIcon
+                        className={chosen.className}
+                        specName={slotAssignedSpec || chosen.mainSpec}
+                        size={15}
+                      />
+                      {slotAssignedSpec || chosen.mainSpec}
+                    </span>
+                  </div>
+                );
+              })()}
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div className="space-y-1.5">
                   <Label htmlFor="slot-target-pos">Move to position</Label>

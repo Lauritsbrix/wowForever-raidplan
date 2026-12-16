@@ -29,6 +29,7 @@ export interface DetectedTalentGroup {
   trees: NormalizedTalentTree[];
   totalPoints: number;
   detectedSpec: string | null;
+  detectedSpecId: number | null;
   verifiedRole: RaidRole | null;
   isAmbiguous: boolean;
   ambiguityReason:
@@ -162,6 +163,7 @@ export function detectSpecFromTalentGroup(
       trees,
       totalPoints,
       detectedSpec: null,
+      detectedSpecId: null,
       verifiedRole: null,
       isAmbiguous: true,
       ambiguityReason: "no_points",
@@ -186,6 +188,7 @@ export function detectSpecFromTalentGroup(
       trees,
       totalPoints,
       detectedSpec: null,
+      detectedSpecId: null,
       verifiedRole: null,
       isAmbiguous: true,
       ambiguityReason: "tied_top_trees",
@@ -202,6 +205,7 @@ export function detectSpecFromTalentGroup(
       trees,
       totalPoints,
       detectedSpec: null,
+      detectedSpecId: null,
       verifiedRole: null,
       isAmbiguous: true,
       ambiguityReason: "hybrid_distribution",
@@ -213,6 +217,7 @@ export function detectSpecFromTalentGroup(
     trees,
     totalPoints,
     detectedSpec: top.name,
+    detectedSpecId: top.id,
     verifiedRole: resolveVerifiedSpecRole(className, top.name),
     isAmbiguous: false,
     ambiguityReason: null,
