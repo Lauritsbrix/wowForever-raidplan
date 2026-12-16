@@ -1,0 +1,176 @@
+{
+  "source": "https://eu.api.blizzard.com/data/wow/",
+  "namespace": "static-forever-eu",
+  "locale": "en_GB",
+  "retrieved": "2026-12-16",
+  "endpoints": [
+    "playable-class/index",
+    "playable-class/{id}",
+    "playable-specialization/index",
+    "playable-specialization/{id}"
+  ],
+  "classes": [
+    {
+      "id": 1,
+      "name": "Warrior",
+      "specializations": [
+        {
+          "id": 26,
+          "name": "Arms"
+        },
+        {
+          "id": 256,
+          "name": "Fury"
+        },
+        {
+          "id": 257,
+          "name": "Protection"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "name": "Paladin",
+      "specializations": [
+        {
+          "id": 594,
+          "name": "Holy"
+        },
+        {
+          "id": 267,
+          "name": "Protection"
+        },
+        {
+          "id": 184,
+          "name": "Retribution"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "name": "Hunter",
+      "specializations": [
+        {
+          "id": 50,
+          "name": "Beast Mastery"
+        },
+        {
+          "id": 163,
+          "name": "Marksmanship"
+        },
+        {
+          "id": 51,
+          "name": "Survival"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "name": "Rogue",
+      "specializations": [
+        {
+          "id": 253,
+          "name": "Assassination"
+        },
+        {
+          "id": 38,
+          "name": "Combat"
+        },
+        {
+          "id": 39,
+          "name": "Subtlety"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "name": "Priest",
+      "specializations": [
+        {
+          "id": 613,
+          "name": "Discipline"
+        },
+        {
+          "id": 56,
+          "name": "Holy"
+        },
+        {
+          "id": 78,
+          "name": "Shadow Magic"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "name": "Shaman",
+      "specializations": [
+        {
+          "id": 375,
+          "name": "Elemental Combat"
+        },
+        {
+          "id": 373,
+          "name": "Enhancement"
+        },
+        {
+          "id": 374,
+          "name": "Restoration"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "name": "Mage",
+      "specializations": [
+        {
+          "id": 237,
+          "name": "Arcane"
+        },
+        {
+          "id": 8,
+          "name": "Fire"
+        },
+        {
+          "id": 6,
+          "name": "Frost"
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "name": "Warlock",
+      "specializations": [
+        {
+          "id": 355,
+          "name": "Affliction"
+        },
+        {
+          "id": 354,
+          "name": "Demonology"
+        },
+        {
+          "id": 593,
+          "name": "Destruction"
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "name": "Druid",
+      "specializations": [
+        {
+          "id": 574,
+          "name": "Balance"
+        },
+        {
+          "id": 134,
+          "name": "Feral Combat"
+        },
+        {
+          "id": 573,
+          "name": "Restoration"
+        }
+      ]
+    }
+  ]
+}

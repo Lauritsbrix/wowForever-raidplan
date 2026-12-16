@@ -1,0 +1,152 @@
+{
+  "source": "https://eu.api.blizzard.com",
+  "namespace": "static-forever-eu",
+  "locale": "en_GB",
+  "retrieved": "2026-12-16",
+  "icons": {
+    "/data/wow/media/playable-class/1": {
+      "name": "Warrior",
+      "url": "https://render.worldofwarcraft.com/forever-eu/icons/56/626008.jpg"
+    },
+    "/data/wow/media/playable-class/2": {
+      "name": "Paladin",
+      "url": "https://render.worldofwarcraft.com/forever-eu/icons/56/626003.jpg"
+    },
+    "/data/wow/media/playable-class/3": {
+      "name": "Hunter",
+      "url": "https://render.worldofwarcraft.com/forever-eu/icons/56/626000.jpg"
+    },
+    "/data/wow/media/playable-class/4": {
+      "name": "Rogue",
+      "url": "https://render.worldofwarcraft.com/forever-eu/icons/56/626005.jpg"
+    },
+    "/data/wow/media/playable-class/5": {
+      "name": "Priest",
+      "url": "https://render.worldofwarcraft.com/forever-eu/icons/56/626004.jpg"
+    },
+    "/data/wow/media/playable-class/7": {
+      "name": "Shaman",
+      "url": "https://render.worldofwarcraft.com/forever-eu/icons/56/626006.jpg"
+    },
+    "/data/wow/media/playable-class/8": {
+      "name": "Mage",
+      "url": "https://render.worldofwarcraft.com/forever-eu/icons/56/626001.jpg"
+    },
+    "/data/wow/media/playable-class/9": {
+      "name": "Warlock",
+      "url": "https://render.worldofwarcraft.com/forever-eu/icons/56/626007.jpg"
+    },
+    "/data/wow/media/playable-class/11": {
+      "name": "Druid",
+      "url": "https://render.worldofwarcraft.com/forever-eu/icons/56/625999.jpg"
+    },
+    "/data/wow/media/playable-specialization/6": {
+      "name": "Frost",
+      "url": "https://render.worldofwarcraft.com/forever-eu/icons/56/135846.jpg"
+    },
+    "/data/wow/media/playable-specialization/8": {
+      "name": "Fire",
+      "url": "https://render.worldofwarcraft.com/forever-eu/icons/56/135810.jpg"
+    },
+    "/data/wow/media/playable-specialization/26": {
+      "name": "Arms",
+      "url": "https://render.worldofwarcraft.com/forever-eu/icons/56/132292.jpg"
+    },
+    "/data/wow/media/playable-specialization/38": {
+      "name": "Combat",
+      "url": "https://render.worldofwarcraft.com/forever-eu/icons/56/132090.jpg"
+    },
+    "/data/wow/media/playable-specialization/39": {
+      "name": "Subtlety",
+      "url": "https://render.worldofwarcraft.com/forever-eu/icons/56/132320.jpg"
+    },
+    "/data/wow/media/playable-specialization/50": {
+      "name": "Beast Mastery",
+      "url": "https://render.worldofwarcraft.com/forever-eu/icons/56/132164.jpg"
+    },
+    "/data/wow/media/playable-specialization/51": {
+      "name": "Survival",
+      "url": "https://render.worldofwarcraft.com/forever-eu/icons/56/132215.jpg"
+    },
+    "/data/wow/media/playable-specialization/56": {
+      "name": "Holy",
+      "url": "https://render.worldofwarcraft.com/forever-eu/icons/56/135920.jpg"
+    },
+    "/data/wow/media/playable-specialization/78": {
+      "name": "Shadow Magic",
+      "url": "https://render.worldofwarcraft.com/forever-eu/icons/56/136207.jpg"
+    },
+    "/data/wow/media/playable-specialization/134": {
+      "name": "Feral Combat",
+      "url": "https://render.worldofwarcraft.com/forever-eu/icons/56/132276.jpg"
+    },
+    "/data/wow/media/playable-specialization/163": {
+      "name": "Marksmanship",
+      "url": "https://render.worldofwarcraft.com/forever-eu/icons/56/132222.jpg"
+    },
+    "/data/wow/media/playable-specialization/184": {
+      "name": "Retribution",
+      "url": "https://render.worldofwarcraft.com/forever-eu/icons/56/135873.jpg"
+    },
+    "/data/wow/media/playable-specialization/237": {
+      "name": "Arcane",
+      "url": "https://render.worldofwarcraft.com/forever-eu/icons/56/135932.jpg"
+    },
+    "/data/wow/media/playable-specialization/253": {
+      "name": "Assassination",
+      "url": "https://render.worldofwarcraft.com/forever-eu/icons/56/132292.jpg"
+    },
+    "/data/wow/media/playable-specialization/256": {
+      "name": "Fury",
+      "url": "https://render.worldofwarcraft.com/forever-eu/icons/56/132347.jpg"
+    },
+    "/data/wow/media/playable-specialization/257": {
+      "name": "Protection",
+      "url": "https://render.worldofwarcraft.com/forever-eu/icons/56/132341.jpg"
+    },
+    "/data/wow/media/playable-specialization/267": {
+      "name": "Protection",
+      "url": "https://render.worldofwarcraft.com/forever-eu/icons/56/135893.jpg"
+    },
+    "/data/wow/media/playable-specialization/354": {
+      "name": "Demonology",
+      "url": "https://render.worldofwarcraft.com/forever-eu/icons/56/136172.jpg"
+    },
+    "/data/wow/media/playable-specialization/355": {
+      "name": "Affliction",
+      "url": "https://render.worldofwarcraft.com/forever-eu/icons/56/136145.jpg"
+    },
+    "/data/wow/media/playable-specialization/373": {
+      "name": "Enhancement",
+      "url": "https://render.worldofwarcraft.com/forever-eu/icons/56/136051.jpg"
+    },
+    "/data/wow/media/playable-specialization/374": {
+      "name": "Restoration",
+      "url": "https://render.worldofwarcraft.com/forever-eu/icons/56/136052.jpg"
+    },
+    "/data/wow/media/playable-specialization/375": {
+      "name": "Elemental Combat",
+      "url": "https://render.worldofwarcraft.com/forever-eu/icons/56/136048.jpg"
+    },
+    "/data/wow/media/playable-specialization/573": {
+      "name": "Restoration",
+      "url": "https://render.worldofwarcraft.com/forever-eu/icons/56/136041.jpg"
+    },
+    "/data/wow/media/playable-specialization/574": {
+      "name": "Balance",
+      "url": "https://render.worldofwarcraft.com/forever-eu/icons/56/136096.jpg"
+    },
+    "/data/wow/media/playable-specialization/593": {
+      "name": "Destruction",
+      "url": "https://render.worldofwarcraft.com/forever-eu/icons/56/136186.jpg"
+    },
+    "/data/wow/media/playable-specialization/594": {
+      "name": "Holy",
+      "url": "https://render.worldofwarcraft.com/forever-eu/icons/56/135920.jpg"
+    },
+    "/data/wow/media/playable-specialization/613": {
+      "name": "Discipline",
+      "url": "https://render.worldofwarcraft.com/forever-eu/icons/56/135987.jpg"
+    }
+  }
+}
