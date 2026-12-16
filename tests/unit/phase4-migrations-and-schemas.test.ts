@@ -143,3 +143,21 @@ describe("Phase 4 Zod schemas", () => {
     ).toBe(true);
   });
 });
+
+describe("Discord personal consumes record initialization", () => {
+  const definition = readdirSync(MIGRATIONS_DIR).sort()
+    .map(file => readFileSync(path.join(MIGRATIONS_DIR, file), "utf8"))
+    .join("\n").split("CREATE OR REPLACE FUNCTION public.discord_get_personal_consumes_context(")
+    .at(-1)!.split("$$;")[0]!;
+
+  it("assigns the slot record even before publication", () => {
+    expect(definition).not.toContain("IF v_pub_version_id IS NOT NULL THEN");
+    expect(definition).toContain("WHERE s.version_id = v_pub_version_id");
+  });
+
+  it("assigns the signup record even when the published slot takes precedence", () => {
+    expect(definition).not.toContain("IF v_slot.class_name IS NULL THEN");
+    expect(definition).toContain("WHERE v_slot.class_name IS NULL");
+    expect(definition).toContain("rs.status <> 'declined'");
+  });
+});
