@@ -562,7 +562,7 @@ export async function POST(request: Request) {
                       type: 2,
                       style: 2,
                       label: `Allow Off-Spec (${saved.off_spec}): OFF`,
-                      custom_id: `raid_signup_offspec:${raidId}:${char.id}:${status}:1`,
+                      custom_id: `raid_os:${raidId}:${char.id}:${status}:1`,
                     },
                   ],
                 },
@@ -646,7 +646,7 @@ export async function POST(request: Request) {
                     type: 2,
                     style: 2,
                     label: `Allow Off-Spec (${saved.off_spec}): OFF`,
-                    custom_id: `raid_signup_offspec:${raidId}:${characterId}:${status}:1`,
+                    custom_id: `raid_os:${raidId}:${characterId}:${status}:1`,
                   },
                 ],
               },
@@ -661,7 +661,7 @@ export async function POST(request: Request) {
     }
 
     // 3e. Off-spec consent toggle after signup
-    if (customId.startsWith("raid_signup_offspec:")) {
+    if (customId.startsWith("raid_os:")) {
       const [, raidId, characterId, status, nextFlag] = customId.split(":");
       const allowOffspec = nextFlag === "1";
       if (
@@ -696,7 +696,7 @@ export async function POST(request: Request) {
                     type: 2,
                     style: allowOffspec ? 3 : 2,
                     label: `Allow Off-Spec (${saved.off_spec}): ${allowOffspec ? "ON" : "OFF"}`,
-                    custom_id: `raid_signup_offspec:${raidId}:${characterId}:${status}:${allowOffspec ? "0" : "1"}`,
+                    custom_id: `raid_os:${raidId}:${characterId}:${status}:${allowOffspec ? "0" : "1"}`,
                   },
                 ],
               },
