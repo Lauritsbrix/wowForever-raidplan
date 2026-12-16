@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { FlaskConical, Plus, Trash2 } from "lucide-react";
 import { AppClipDialog } from "@/components/ui/app-clip-dialog";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import {
   Card,
   CardContent,
@@ -43,6 +44,8 @@ export function ConsumeTemplatesCard({
   ]);
   const [pending, setPending] = React.useState(false);
   const [busyId, setBusyId] = React.useState<string | null>(null);
+  const [deletingTemplate, setDeletingTemplate] =
+    React.useState<ConsumeTemplateRecord | null>(null);
   const [error, setError] = React.useState<string | null>(null);
 
   async function handleCreate(event: React.FormEvent<HTMLFormElement>) {
@@ -79,7 +82,9 @@ export function ConsumeTemplatesCard({
     router.refresh();
   }
 
-  async function handleDelete(id: string) {
+  async function handleConfirmDelete() {
+    if (!deletingTemplate) return;
+    const id = deletingTemplate.id;
     setBusyId(id);
     setError(null);
     const res = await deleteConsumeTemplateAction(guildId, id);
@@ -89,6 +94,7 @@ export function ConsumeTemplatesCard({
       router.refresh();
     }
     setBusyId(null);
+    setDeletingTemplate(null);
   }
 
   return (
@@ -309,7 +315,7 @@ export function ConsumeTemplatesCard({
                   variant="ghost"
                   size="sm"
                   disabled={busyId === tpl.id}
-                  onClick={() => handleDelete(tpl.id)}
+                  onClick={() => setDeletingTemplate(tpl)}
                 >
                   <Trash2 className="h-3.5 w-3.5 text-[#ff6961]" />
                   Delete
@@ -319,6 +325,24 @@ export function ConsumeTemplatesCard({
           </div>
         )}
       </CardContent>
+
+      <ConfirmDialog
+        open={Boolean(deletingTemplate)}
+        onOpenChange={(next) => {
+          if (!next) setDeletingTemplate(null);
+        }}
+        eyebrow="Consume Templates"
+        title="Delete"
+        accentWord="template?"
+        description={
+          deletingTemplate
+            ? `Delete consume template "${deletingTemplate.name}"? Existing raids that already copied its rules will keep their rules.`
+            : ""
+        }
+        confirmLabel="Delete template"
+        busy={Boolean(deletingTemplate && busyId === deletingTemplate.id)}
+        onConfirm={handleConfirmDelete}
+      />
     </Card>
   );
 }

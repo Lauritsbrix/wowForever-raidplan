@@ -218,6 +218,7 @@ export function RaidDiscordPanel({
               size="sm"
               disabled={busy || isCancelled}
               onClick={() => {
+                setSignupMessage(discordSettings.templates.signup_reminder);
                 setDmReport(null);
                 setSignupModalOpen(true);
               }}
@@ -232,6 +233,7 @@ export function RaidDiscordPanel({
               size="sm"
               disabled={busy || isCancelled}
               onClick={() => {
+                setRaidMessage(discordSettings.templates.raid_reminder);
                 setMentionRole(false);
                 setRaidModalOpen(true);
               }}

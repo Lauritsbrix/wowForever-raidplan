@@ -14,6 +14,7 @@ import {
 import { AppClipDialog } from "@/components/ui/app-clip-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import {
   Card,
   CardContent,
@@ -97,6 +98,11 @@ export function MembersWorkspace({
   const [invitePending, setInvitePending] = React.useState(false);
   const [createdUrl, setCreatedUrl] = React.useState<string | null>(null);
   const [copied, setCopied] = React.useState(false);
+  const [removingMember, setRemovingMember] = React.useState<{
+    userId: string;
+    displayName: string;
+  } | null>(null);
+  const [leaveOpen, setLeaveOpen] = React.useState(false);
 
   const isStaff = canInviteOrRemoveRaiders(currentUserRole);
   const isOwner = canAssignPrivilegedRoles(currentUserRole);
@@ -120,10 +126,9 @@ export function MembersWorkspace({
     setBusyId(null);
   }
 
-  async function handleRemoveMember(targetUserId: string, displayName: string) {
-    if (!window.confirm(`Remove ${displayName} from ${guildName}?`)) {
-      return;
-    }
+  async function handleConfirmRemoveMember() {
+    if (!removingMember) return;
+    const { userId: targetUserId } = removingMember;
     setBusyId(targetUserId);
     setActionError(null);
     const result = await removeMemberAction({ guildId, targetUserId });
@@ -133,18 +138,17 @@ export function MembersWorkspace({
       router.refresh();
     }
     setBusyId(null);
+    setRemovingMember(null);
   }
 
-  async function handleLeaveGuild() {
-    if (!window.confirm(`Leave ${guildName}? You will need a new invite to rejoin.`)) {
-      return;
-    }
+  async function handleConfirmLeaveGuild() {
     setBusyId("leave");
     setActionError(null);
     const result = await leaveGuildAction(guildId);
     if (result && !result.ok) {
       setActionError(result.error ?? "Could not leave guild.");
       setBusyId(null);
+      setLeaveOpen(false);
     }
   }
 
@@ -212,7 +216,7 @@ export function MembersWorkspace({
               variant="secondary"
               size="sm"
               disabled={busyId === "leave"}
-              onClick={handleLeaveGuild}
+              onClick={() => setLeaveOpen(true)}
             >
               <LogOut className="h-3.5 w-3.5" />
               Leave guild
@@ -406,7 +410,10 @@ export function MembersWorkspace({
                         size="sm"
                         disabled={busyId === member.userId}
                         onClick={() =>
-                          handleRemoveMember(member.userId, member.displayName)
+                          setRemovingMember({
+                            userId: member.userId,
+                            displayName: member.displayName,
+                          })
                         }
                       >
                         <UserMinus className="h-3.5 w-3.5" />
@@ -503,6 +510,38 @@ export function MembersWorkspace({
           </Card>
         )
       ) : null}
+
+      <ConfirmDialog
+        open={Boolean(removingMember)}
+        onOpenChange={(next) => {
+          if (!next) setRemovingMember(null);
+        }}
+        eyebrow="Guild Access"
+        title="Remove"
+        accentWord={
+          removingMember ? `${removingMember.displayName}?` : "member?"
+        }
+        description={
+          removingMember
+            ? `Remove ${removingMember.displayName} from ${guildName}? They will lose access to this guild immediately unless re-invited.`
+            : ""
+        }
+        confirmLabel="Remove member"
+        busy={Boolean(removingMember && busyId === removingMember.userId)}
+        onConfirm={handleConfirmRemoveMember}
+      />
+
+      <ConfirmDialog
+        open={leaveOpen}
+        onOpenChange={setLeaveOpen}
+        eyebrow="Leave Guild"
+        title="Leave"
+        accentWord={`${guildName}?`}
+        description="You will lose access to this guild's raids, roster, and consumes, and will need a new invite link to rejoin."
+        confirmLabel="Leave guild"
+        busy={busyId === "leave"}
+        onConfirm={handleConfirmLeaveGuild}
+      />
     </div>
   );
 }

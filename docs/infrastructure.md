@@ -12,8 +12,15 @@ This document lists the exact external service setup managed by **ChatGPT** and 
      - `http://localhost:3000/auth/callback`
      - Approved Vercel Preview callback URLs (and production `https://<domain>/auth/callback` on the Prod project).
 4. Copy `Project URL`, `Publishable Key` (or anon key), and `Service Role Key` into `.env.local` (and Vercel Preview/Dev env settings).
-5. Apply SQL migrations in order from `supabase/migrations/`.
-6. *(Phase 4, if on Vercel Hobby)* Confirm `pg_cron` and `pg_net` extensions are available under *Database -> Extensions*.
+5. Apply all 7 SQL migrations in exact order from `supabase/migrations/`:
+   1. `202612150001_phase1_core_schema.sql`
+   2. `202612150002_phase1_rls_and_rpcs.sql`
+   3. `202612150003_phase1_permissions.sql`
+   4. `202612150004_phase2_characters.sql`
+   5. `202612150005_phase3_raids.sql`
+   6. `202612160001_phase4_consumes_and_discord.sql`
+   7. `202612160002_discord_consumes_records.sql`
+6. No `pg_cron` or `pg_net` extensions are required (all reminders are manual officer-triggered actions).
 
 ## 2. Discord Developer Portal (Dev now, Prod in Phase 5)
 
@@ -58,4 +65,9 @@ Portal: `https://develop.battle.net/access/clients`
 
 1. Connect `https://github.com/Lauritsbrix/wowForever-raidplan` with Framework Preset `Next.js` and Package Manager `pnpm`.
 2. Separate Preview/Dev environment variables from Production environment variables.
-3. **No Cron / No Paid Tier Required:** All reminders and Discord actions in Phase 4 are manually triggered via Website or `/remind` (HTTP Interactions compatible with Vercel Hobby).
+4. **Production Cutover (Phase 5 — after owner approval):**
+   - Create a separate **Production** Supabase project (EU region) and separate **Production** Discord application/bot.
+   - Apply all 7 migrations in order and set a fresh strong password on `discord_bot_runtime` in Production Supabase.
+   - Configure Vercel **Production** environment variables pointing strictly to Production Supabase, Production Discord credentials, and the production `APP_URL`.
+   - Register Production Discord slash commands and point Production Discord's Interactions Endpoint URL to `https://<production-domain>/api/discord/interactions`.
+   - See [docs/operations.md](operations.md) for backup, rollback, and pilot launch steps.

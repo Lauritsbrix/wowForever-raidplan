@@ -125,12 +125,12 @@ export function DiscordLoginCard({
       </div>
 
       {/* Metadata Footer */}
-      <div className="flex items-center justify-between border-t border-white/[0.07] bg-[#16161b] px-7 py-3 text-[11px] text-[#6e6e76]">
+      <div className="flex items-center justify-between border-t border-white/[0.07] bg-[#16161b] px-7 py-3 text-[11px] text-[#8a8a94]">
         <span className="inline-flex items-center gap-1.5">
           <Shield className="h-3.5 w-3.5 text-[#9d6bff]" />
           Web App · Guild Isolated via RLS
         </span>
-        <span className="tabular-nums">Phase 1</span>
+        <span>WoW Forever</span>
       </div>
     </div>
   );

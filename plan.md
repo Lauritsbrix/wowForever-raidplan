@@ -159,7 +159,7 @@ docs/
 plan.md
 .env.example
 ```
-Miljøvariabler (navne foreslået): NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, SUPABASE_SERVICE_ROLE_KEY, BLIZZARD_CLIENT_ID, BLIZZARD_CLIENT_SECRET, DISCORD_BOT_TOKEN, DISCORD_APPLICATION_ID, CRON_SECRET, APP_URL. Discord OAuth secret konfigureres i Supabase provider; behøver ikke ligge i Next.js. Brug .env.local lokalt og Vercel environment settings; .env.example har kun placeholders. Adskil dev/preview og production, især database og bot. Commit aldrig secrets.
+Miljøvariabler (server-only undtagen `NEXT_PUBLIC_*`): `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SERVICE_ROLE_KEY` (kun integrationstests — aldrig i Discord runtime), `BLIZZARD_CLIENT_ID`, `BLIZZARD_CLIENT_SECRET`, `DISCORD_BOT_TOKEN`, `DISCORD_APPLICATION_ID`, `DISCORD_PUBLIC_KEY`, `DISCORD_DATABASE_URL`, `APP_URL`. Ingen `CRON_SECRET` eller automatisk scheduler (kun manuelle officer-reminders). Discord OAuth secret konfigureres i Supabase provider; behøver ikke ligge i Next.js. Brug `.env.local` lokalt og Vercel environment settings; `.env.example` har kun placeholders. Adskil dev/preview og production, især database og bot. Commit aldrig secrets.
 
 ## 13. Implementeringsrækkefølge og gates
 ### Fase 0 — afklaring og setup (ChatGPT + ejer)
@@ -180,22 +180,15 @@ Miljøvariabler (navne foreslået): NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABA
 - [x] Templates, raid CRUD, signup deadlines, signup flow, role/class constraints.
 - [x] Pure deterministisk draft engine (uden weights og uden ilvl, isoleret spec-to-role resolver), groups (5 pr. gruppe, `Name | Main spec | Off spec`), bench, swap, locks, undo, revision og publish.
 - [x] Gate: live verificering på Dev Supabase + Vercel (commit `6ca10ae`) bestået uden blokerende fejl (`REVISION_CONFLICT`, publiceret revision `#7`, RLS/grants, katalog-validering). Udskudt: multi-player swaps, fuld roster-test og resterende Forever class/spec-mappings.
-### Fase 4 — consumes og Discord (Gemini + ChatGPT)
+### Fase 4 — consumes og Discord (Gemini + ChatGPT) — Godkendt
 - [x] Consume templates, raid rules, preview, personlige checklists og readiness-indikatorer (Grøn/Gul/Rød/Grå).
 - [x] Bot-linkning med server-side permission check (1:1), announcements + Discord signup, manuel roster-publicering (update existing), manuelle Signup/Raid reminders (`/remind` + website, ingen cron) og `/consumes`.
-- [x] Delvis live-verificering (Dev Supabase + Vercel): migration `202612160001_phase4_consumes_and_discord.sql` anvendt, restricted `discord_bot_runtime` konfigureret, TLS Root CA verificeret (`6df995d`), Discord bot installeret & linket til Test guild, Interactions endpoint verificeret, raid announcement leveret, Discord Going signup (Mc Einar) + privat bekræftelse & off-spec knap verificeret (`5ee9fcc`), samt Phase 4 teknisk review-hardening.
-- [ ] Gate (afventer fortsat live-verificering af ChatGPT + ejer):
-  - [ ] Slash command registration (`/consumes`, `/remind`).
-  - [ ] `/consumes` synkronisering mellem Discord og website.
-  - [ ] `/remind` levering (kanal + private DMs) og fejlhåndtering.
-  - [ ] Duplikatbeskyttelse på live Discord-interaktioner.
-  - [ ] Opdatering af eksisterende Discord roster announcement.
-  - [ ] Off-spec toggle synkronisering mellem Discord og website.
+- [x] Gate godkendt af ejer (Dev Supabase + Vercel, commits `6df995d`, `5ee9fcc`, `d4a2451`, `62fdb9a`; migrationer `202612160001` og `202612160002` anvendt): bot-installation & guild-linkning, raid announcements, Discord signup med godkendt character, optional off-spec + website-synk, `/consumes` tovejs-synk, `/remind` manuelle raid reminders, private signup DM-reminders (bekræftet levering + ekskludering af allerede tilmeldte), in-place opdatering af publiceret Discord roster-besked og duplikatbeskyttelse i Dev Supabase. Blokeret DM-levering verificeret via automatisk simulation; rigtig blokeret-DM live-test udskudt.
 ### Fase 5 — release (alle)
-- [ ] Preview deployment, responsive/accessibility polish, security tests og real guild pilot.
-- [ ] Production Supabase migrations, Vercel env vars, production redirect URLs og cron smoke test.
-- [ ] Dokumentér rollback, backups, logs, driftsansvar og kendte begrænsninger.
-- [ ] Gate: alle acceptkriterier nedenfor godkendt af ejer.
+- [x] Kode-hardening, responsive/accessibility polish (`375px`/`768px`/`1024px`/`1440px`), operational guild dashboard, error/loading boundaries, HTTP security headers, query-optimering og release-dokumentation (`docs/operations.md`).
+- [ ] Real guild pilot og resterende manuelle live-verificeringer (second-account claim approval, multi-player swaps, 40-mands roster QA, rigtig blokeret DM).
+- [ ] Production Supabase migrations (`0001`–`202612160002`), restricted `discord_bot_runtime`, Production Discord app/bot + slash commands, Vercel Production env vars og production redirect URLs (ChatGPT + ejer — ingen cron).
+- [ ] Gate: alle acceptkriterier nedenfor og production-launch godkendt af ejer.
 
 ## 14. Definition of done
 - Discord login fungerer på localhost og production; logout og session expiry virker.
@@ -205,7 +198,7 @@ Miljøvariabler (navne foreslået): NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABA
 - 10, 20 og 40 giver præcis det valgte antal slots og henholdsvis 2, 4 og 8 grupper ved fem pladser pr. gruppe. Alle andre størrelser afvises i UI, server og database.
 - Draft respekterer krav og locks; off spec kun med samtykke; ingen vægte og ingen ilvl; bench, swap og publish virker. Test tom roster, manglende healer, tie-break på signup-tid/ID og flere chars fra samme bruger.
 - Consume matches korrekt for class/assigned role; overlap og quantity håndteres.
-- Publiceret raid udløser rigtig Discord reminder med korrekt personlig liste; cancelled raid sender ikke; failure er synlig.
+- Manuelle officer-reminders (Signup DMs + Raid channel via `/remind` og website) leverer korrekt til målgruppen uden automatisk cron; cancelled raid blokerer udsendelse; DM-fejl rapporteres privat uden offentlig fallback.
 - Alle sider fungerer på mobil og desktop, med tastatur og læsbare tabeller. Ingen placeholder actions i release.
 - pnpm lint, typecheck, unit/integration og Playwright E2E passerer; production build virker. README har reproducerbar lokal setup.
 

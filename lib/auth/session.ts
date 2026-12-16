@@ -1,3 +1,4 @@
+import { cache } from "react";
 import type { SupabaseClient, User } from "@supabase/supabase-js";
 import { notFound, redirect } from "next/navigation";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -113,23 +114,14 @@ export async function syncUserProfile(
   return data as UserProfile;
 }
 
-export async function requireAuthenticatedUser(nextPath?: string): Promise<{
-  supabase: SupabaseClient;
-  user: User;
-  profile: UserProfile;
-}> {
-  if (!isSupabaseConfigured()) {
-    redirect("/login?error=config");
-  }
-
+const loadAuthenticatedSession = cache(async () => {
   const supabase = await createSupabaseServerClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
 
   if (!user) {
-    const query = nextPath ? `?next=${encodeURIComponent(nextPath)}` : "";
-    redirect(`/login${query}`);
+    return null;
   }
 
   const { data: existingProfile } = await supabase
@@ -143,12 +135,28 @@ export async function requireAuthenticatedUser(nextPath?: string): Promise<{
     : await syncUserProfile(supabase, user);
 
   return { supabase, user, profile };
+});
+
+export async function requireAuthenticatedUser(nextPath?: string): Promise<{
+  supabase: SupabaseClient;
+  user: User;
+  profile: UserProfile;
+}> {
+  if (!isSupabaseConfigured()) {
+    redirect("/login?error=config");
+  }
+
+  const session = await loadAuthenticatedSession();
+
+  if (!session) {
+    const query = nextPath ? `?next=${encodeURIComponent(nextPath)}` : "";
+    redirect(`/login${query}`);
+  }
+
+  return session;
 }
 
-export async function requireGuildContext(
-  slug: string,
-  allowedRoles?: readonly GuildRole[],
-): Promise<GuildMembershipContext> {
+const loadGuildMembershipBySlug = cache(async (slug: string) => {
   const { supabase, user, profile } = await requireAuthenticatedUser(
     `/g/${slug}`,
   );
@@ -162,7 +170,7 @@ export async function requireGuildContext(
     .maybeSingle();
 
   if (!guild) {
-    notFound();
+    return null;
   }
 
   const { data: membership } = await supabase
@@ -173,12 +181,7 @@ export async function requireGuildContext(
     .maybeSingle();
 
   if (!membership) {
-    notFound();
-  }
-
-  const role = membership.role as GuildRole;
-  if (allowedRoles && !allowedRoles.includes(role)) {
-    notFound();
+    return null;
   }
 
   return {
@@ -186,6 +189,22 @@ export async function requireGuildContext(
     user,
     profile,
     guild: guild as GuildRecord,
-    role,
+    role: membership.role as GuildRole,
   };
+});
+
+export async function requireGuildContext(
+  slug: string,
+  allowedRoles?: readonly GuildRole[],
+): Promise<GuildMembershipContext> {
+  const context = await loadGuildMembershipBySlug(slug);
+  if (!context) {
+    notFound();
+  }
+
+  if (allowedRoles && !allowedRoles.includes(context.role)) {
+    notFound();
+  }
+
+  return context;
 }

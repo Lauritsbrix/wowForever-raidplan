@@ -23,16 +23,18 @@ WoW Forever Raid Manager is a multi-tenant (multi-guild) web application built o
 | Database | `supabase/migrations/` | Ordered SQL schema, constraints, RLS policies, transactional RPCs |
 | Verification | `tests/unit/`, `tests/integration/`, `tests/e2e/` | Vitest unit tests, two-guild RLS integration tests, Playwright responsive E2E |
 
-## Security Controls (Phase 1)
+## Security Controls (Phases 1–5)
 
 - **Discord identity:** `profiles.discord_user_id` is stored as `text` (64-bit Discord snowflakes exceed JS safe integer precision) and marked `UNIQUE`.
 - **Single-owner invariant:** Enforced via partial unique index `idx_guild_members_single_owner ON guild_members(guild_id) WHERE role = 'owner'`, coupled with `transfer_guild_ownership` (atomic demotion of old owner to `admin` + promotion of target member to `owner`) and `leave_guild` rejecting owner departure.
-- **Invite tokens:** Raw invite tokens are never persisted; only SHA-256 hashes (`token_hash`) are stored in `guild_invites`. Redemption uses `FOR UPDATE` locking, checks expiry/revocation/max uses, and is protected by server-side rate limiting.
+- **Invite tokens:** Raw invite tokens are never persisted; only SHA-256 hashes (`token_hash`) are stored in `guild_invites`. Redemption uses `FOR UPDATE` locking, assigns `raider` exclusively (D-13), checks expiry/revocation/max uses, and is protected by server-side rate limiting.
 - **Open redirect protection:** OAuth `next` redirect targets are strictly validated to relative internal paths only.
+- **Discord runtime isolation:** `/api/discord/interactions` verifies Ed25519 signatures via `discord-interactions`, connects strictly through the restricted `discord_bot_runtime` Postgres role over Supabase Root 2021 CA–verified TLS (`DISCORD_DATABASE_URL`, zero `service_role` fallback), and enforces atomic duplicate suppression via `discord_interaction_receipts`.
+- **Per-request caching & headers:** `lib/auth/session.ts` deduplicates auth/membership queries across layout and page via React `cache()`, and `next.config.ts` attaches standard HTTP security headers (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`).
 - **Audit trail:** Privileged mutations write structured records to `audit_log` without secrets or raw tokens.
 
 ## Deletion & Retention Notes
 
 - Guild deletion (`delete_guild`) performs a confirmed soft-delete (`deleted_at = now()`), immediately revokes all active invite links, hides the guild from member RLS policies, and records an audit event.
-- In Phase 4, `delete_guild` will also cancel pending `notification_jobs` in the same transaction.
-- Formal GDPR retention and Blizzard API data-retention schedules will be finalized before Phase 5 production release.
+- Reminders are strictly manual officer-triggered actions (no background scheduler or queued `notification_jobs`).
+- Formal backup/rollback procedures and known limitations are documented in [docs/operations.md](operations.md).

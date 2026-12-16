@@ -45,9 +45,11 @@ export function GroupTableCard({
 
       <CardContent className="px-3 pb-3 sm:px-4 sm:pb-4">
         {/* Column Header (exact 3 approved columns: Name | Main spec | Off spec; NO ilvl) */}
-        <div className="grid grid-cols-12 items-center gap-1.5 border-b border-white/[0.08] px-2 pb-2 text-[10px] font-semibold uppercase tracking-wider text-[#6e6e76]">
-          <span className={editable ? "col-span-5" : "col-span-6"}>Name</span>
-          <span className="col-span-3">Main spec</span>
+        <div className="grid grid-cols-12 items-center gap-1.5 border-b border-white/[0.08] px-2 pb-2 text-[10px] font-semibold uppercase tracking-wider text-[#8a8a94]">
+          <span className={editable ? "col-span-5 sm:col-span-5" : "col-span-6"}>
+            Name
+          </span>
+          <span className={editable ? "col-span-3" : "col-span-3"}>Main spec</span>
           <span className={editable ? "col-span-2" : "col-span-3"}>Off spec</span>
           {editable ? <span className="col-span-2 text-right">Slot</span> : null}
         </div>
@@ -138,7 +140,7 @@ export function GroupTableCard({
 
                 {/* Row Actions (no drag-and-drop required) */}
                 {editable ? (
-                  <div className="col-span-2 flex items-center justify-end gap-1">
+                  <div className="col-span-2 flex flex-wrap items-center justify-end gap-1">
                     {!isEmpty ? (
                       <button
                         type="button"
@@ -150,12 +152,12 @@ export function GroupTableCard({
                         }
                         title={slot.locked ? "Unlock slot" : "Lock slot"}
                         onClick={() => onToggleLock(slot)}
-                        className="flex h-7 w-7 items-center justify-center rounded-lg border border-white/10 bg-white/[0.04] text-[#a1a1aa] transition-colors hover:border-white/20 hover:text-[#f5f5f7] disabled:opacity-40"
+                        className="flex h-6 w-6 items-center justify-center rounded-lg border border-white/10 bg-white/[0.04] text-[#a1a1aa] transition-colors hover:border-white/20 hover:text-[#f5f5f7] disabled:opacity-40 sm:h-7 sm:w-7"
                       >
                         {slot.locked ? (
-                          <Lock className="h-3.5 w-3.5 text-[#ff9f0a]" />
+                          <Lock className="h-3 w-3 text-[#ff9f0a] sm:h-3.5 sm:w-3.5" />
                         ) : (
-                          <Unlock className="h-3.5 w-3.5" />
+                          <Unlock className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
                         )}
                       </button>
                     ) : null}
@@ -169,9 +171,9 @@ export function GroupTableCard({
                       }
                       title={isEmpty ? "Assign player" : "Swap / Move / Edit"}
                       onClick={() => onEditSlot(slot)}
-                      className="flex h-7 w-7 items-center justify-center rounded-lg border border-white/10 bg-white/[0.04] text-[#a1a1aa] transition-colors hover:border-[#0a84ff]/50 hover:text-[#f5f5f7] disabled:opacity-40"
+                      className="flex h-6 w-6 items-center justify-center rounded-lg border border-white/10 bg-white/[0.04] text-[#a1a1aa] transition-colors hover:border-[#0a84ff]/50 hover:text-[#f5f5f7] disabled:opacity-40 sm:h-7 sm:w-7"
                     >
-                      <SlidersHorizontal className="h-3.5 w-3.5" />
+                      <SlidersHorizontal className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
                     </button>
                   </div>
                 ) : null}

@@ -21,20 +21,21 @@ Multi-guild raid planning, character synchronization, deterministic raid draftin
    ```
    > Never commit `.env.local` or real secrets.
 
-3. Apply database migrations to your Dev Supabase database (via Supabase CLI or SQL Editor):
+3. Apply all 7 database migrations in exact order to your Supabase database (via Supabase CLI or SQL Editor):
    - `supabase/migrations/202612150001_phase1_core_schema.sql`
    - `supabase/migrations/202612150002_phase1_rls_and_rpcs.sql`
    - `supabase/migrations/202612150003_phase1_permissions.sql`
    - `supabase/migrations/202612150004_phase2_characters.sql`
    - `supabase/migrations/202612150005_phase3_raids.sql`
    - `supabase/migrations/202612160001_phase4_consumes_and_discord.sql`
+   - `supabase/migrations/202612160002_discord_consumes_records.sql`
 
-4. For Phase 4 Discord HTTP Interactions, set a password on the restricted `discord_bot_runtime` PostgreSQL role (never committed) and configure `DISCORD_DATABASE_URL` + register slash commands:
+4. For Discord HTTP Interactions, set a strong password on the restricted `discord_bot_runtime` PostgreSQL role (never committed), configure `DISCORD_DATABASE_URL`, and register slash commands:
    ```bash
    DISCORD_APPLICATION_ID=... DISCORD_BOT_TOKEN=... node scripts/register-discord-commands.mjs
    ```
 
-4. Start the local dev server:
+5. Start the local dev server:
    ```bash
    pnpm dev
    ```
@@ -51,7 +52,7 @@ Multi-guild raid planning, character synchronization, deterministic raid draftin
 | `pnpm typecheck` | Run TypeScript strict type checking (`tsc --noEmit`) |
 | `pnpm test:unit` | Run unit tests (Vitest) |
 | `pnpm test:integration` | Run two-guild RLS & RPC integration tests against configured Dev Supabase |
-| `pnpm test:e2e` | Run Playwright E2E and responsive layout checks (`375px`, `768px`, `1440px`) |
+| `pnpm test:e2e` | Run Playwright E2E and responsive layout checks (`375px`, `768px`, `1024px`, `1440px`) |
 
 ## Project Documentation
 
@@ -59,5 +60,6 @@ Multi-guild raid planning, character synchronization, deterministic raid draftin
 - [rapport.md](rapport.md) — Phase 0 analysis and ChatGPT/Owner handover
 - [docs/architecture.md](docs/architecture.md) — Technical architecture and security boundaries
 - [docs/infrastructure.md](docs/infrastructure.md) — External service setup (Supabase, Discord, Blizzard, Vercel)
+- [docs/operations.md](docs/operations.md) — Production deployment, backups, rollback, known limitations & pilot checklist
 - [docs/decisions.md](docs/decisions.md) — Approved product and design decisions
 - [CHANGELOG.md](CHANGELOG.md) — Completed changes by phase

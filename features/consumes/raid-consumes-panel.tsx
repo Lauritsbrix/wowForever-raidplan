@@ -82,6 +82,7 @@ function ReadinessBadge({
 }
 
 interface EditableRuleRow {
+  rowId: string;
   itemName: string;
   quantity: string;
   targetClass: string;
@@ -102,9 +103,12 @@ export function RaidConsumesPanel({
   signups,
 }: RaidConsumesPanelProps) {
   const router = useRouter();
+  const nextRowCounter = React.useRef(rules.length);
+  const [templateSelectVal, setTemplateSelectVal] = React.useState("");
   const [editableRules, setEditableRules] = React.useState<EditableRuleRow[]>(
     () =>
-      rules.map((r) => ({
+      rules.map((r, idx) => ({
+        rowId: `rule-${idx}`,
         itemName: r.itemName,
         quantity: String(r.quantity),
         targetClass: r.targetClass ?? "",
@@ -282,14 +286,19 @@ export function RaidConsumesPanel({
     const tpl = templates.find((t) => t.id === templateId);
     if (!tpl) return;
     setEditableRules(
-      tpl.items.map((item) => ({
-        itemName: item.itemName,
-        quantity: String(item.quantity),
-        targetClass: item.targetClass ?? "",
-        targetRole: item.targetRole ?? "",
-        note: item.note ?? "",
-      })),
+      tpl.items.map((item) => {
+        nextRowCounter.current += 1;
+        return {
+          rowId: `rule-${nextRowCounter.current}`,
+          itemName: item.itemName,
+          quantity: String(item.quantity),
+          targetClass: item.targetClass ?? "",
+          targetRole: item.targetRole ?? "",
+          note: item.note ?? "",
+        };
+      }),
     );
+    setTemplateSelectVal("");
     setSavedNotice(false);
   }
 
@@ -399,7 +408,7 @@ export function RaidConsumesPanel({
               {templates.length > 0 ? (
                 <Select
                   aria-label="Load consume template"
-                  defaultValue=""
+                  value={templateSelectVal}
                   onChange={(e) => handleApplyTemplate(e.target.value)}
                   className="h-8 w-48 text-xs"
                 >
@@ -420,22 +429,26 @@ export function RaidConsumesPanel({
             <form onSubmit={handleSaveRules} className="space-y-2.5">
               {editableRules.map((row, idx) => (
                 <div
-                  key={idx}
+                  key={row.rowId}
                   className="grid grid-cols-12 items-center gap-1.5 rounded-xl border border-white/[0.07] bg-[#121217] p-2"
                 >
                   <Input
+                    aria-label={`Consume item name ${idx + 1}`}
                     className="col-span-5 h-8 text-xs sm:col-span-4"
                     placeholder="Item name"
                     value={row.itemName}
                     onChange={(e) =>
                       setEditableRules((prev) =>
-                        prev.map((it, i) =>
-                          i === idx ? { ...it, itemName: e.target.value } : it,
+                        prev.map((it) =>
+                          it.rowId === row.rowId
+                            ? { ...it, itemName: e.target.value }
+                            : it,
                         ),
                       )
                     }
                   />
                   <Input
+                    aria-label={`Quantity for rule ${idx + 1}`}
                     className="col-span-2 h-8 text-xs sm:col-span-1"
                     type="number"
                     min={1}
@@ -443,20 +456,23 @@ export function RaidConsumesPanel({
                     value={row.quantity}
                     onChange={(e) =>
                       setEditableRules((prev) =>
-                        prev.map((it, i) =>
-                          i === idx ? { ...it, quantity: e.target.value } : it,
+                        prev.map((it) =>
+                          it.rowId === row.rowId
+                            ? { ...it, quantity: e.target.value }
+                            : it,
                         ),
                       )
                     }
                   />
                   <Input
+                    aria-label={`Target class for rule ${idx + 1}`}
                     className="col-span-5 h-8 text-xs sm:col-span-2"
                     placeholder="All classes"
                     value={row.targetClass}
                     onChange={(e) =>
                       setEditableRules((prev) =>
-                        prev.map((it, i) =>
-                          i === idx
+                        prev.map((it) =>
+                          it.rowId === row.rowId
                             ? { ...it, targetClass: e.target.value }
                             : it,
                         ),
@@ -464,12 +480,13 @@ export function RaidConsumesPanel({
                     }
                   />
                   <Select
+                    aria-label={`Target role for rule ${idx + 1}`}
                     className="col-span-5 h-8 text-xs sm:col-span-2"
                     value={row.targetRole}
                     onChange={(e) =>
                       setEditableRules((prev) =>
-                        prev.map((it, i) =>
-                          i === idx
+                        prev.map((it) =>
+                          it.rowId === row.rowId
                             ? { ...it, targetRole: e.target.value }
                             : it,
                         ),
@@ -482,13 +499,16 @@ export function RaidConsumesPanel({
                     <option value="dps">DPS</option>
                   </Select>
                   <Input
+                    aria-label={`Note for rule ${idx + 1}`}
                     className="col-span-6 h-8 text-xs sm:col-span-2"
                     placeholder="Note"
                     value={row.note}
                     onChange={(e) =>
                       setEditableRules((prev) =>
-                        prev.map((it, i) =>
-                          i === idx ? { ...it, note: e.target.value } : it,
+                        prev.map((it) =>
+                          it.rowId === row.rowId
+                            ? { ...it, note: e.target.value }
+                            : it,
                         ),
                       )
                     }
@@ -498,7 +518,7 @@ export function RaidConsumesPanel({
                     aria-label="Remove consume rule"
                     onClick={() =>
                       setEditableRules((prev) =>
-                        prev.filter((_, i) => i !== idx),
+                        prev.filter((it) => it.rowId !== row.rowId),
                       )
                     }
                     className="col-span-1 flex h-8 items-center justify-center text-[#a1a1aa] hover:text-[#ff6961]"
@@ -513,18 +533,20 @@ export function RaidConsumesPanel({
                   type="button"
                   variant="secondary"
                   size="sm"
-                  onClick={() =>
+                  onClick={() => {
+                    nextRowCounter.current += 1;
                     setEditableRules((prev) => [
                       ...prev,
                       {
+                        rowId: `rule-${nextRowCounter.current}`,
                         itemName: "",
                         quantity: "5",
                         targetClass: "",
                         targetRole: "",
                         note: "",
                       },
-                    ])
-                  }
+                    ]);
+                  }}
                 >
                   <Plus className="h-3.5 w-3.5" />
                   Add rule

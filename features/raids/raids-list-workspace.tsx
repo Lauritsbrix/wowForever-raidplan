@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { ArrowRight, Calendar, Clock3, Trash2, Users } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import {
   Card,
   CardContent,
@@ -72,9 +73,13 @@ export function RaidsListWorkspace({
   const router = useRouter();
   const canManage = canManageRaids(currentUserRole);
   const [busyId, setBusyId] = React.useState<string | null>(null);
+  const [deletingTemplate, setDeletingTemplate] =
+    React.useState<RaidTemplateItem | null>(null);
   const [actionError, setActionError] = React.useState<string | null>(null);
 
-  async function handleDeleteTemplate(id: string) {
+  async function handleConfirmDeleteTemplate() {
+    if (!deletingTemplate) return;
+    const id = deletingTemplate.id;
     setBusyId(id);
     setActionError(null);
     const res = await deleteRaidTemplateAction(guildId, id);
@@ -84,6 +89,7 @@ export function RaidsListWorkspace({
       router.refresh();
     }
     setBusyId(null);
+    setDeletingTemplate(null);
   }
 
   return (
@@ -243,7 +249,7 @@ export function RaidsListWorkspace({
                     variant="ghost"
                     size="sm"
                     disabled={busyId === tpl.id}
-                    onClick={() => handleDeleteTemplate(tpl.id)}
+                    onClick={() => setDeletingTemplate(tpl)}
                   >
                     <Trash2 className="h-3.5 w-3.5 text-[#ff6961]" />
                     Delete
@@ -254,6 +260,24 @@ export function RaidsListWorkspace({
           </CardContent>
         </Card>
       ) : null}
+
+      <ConfirmDialog
+        open={Boolean(deletingTemplate)}
+        onOpenChange={(next) => {
+          if (!next) setDeletingTemplate(null);
+        }}
+        eyebrow="Raid Templates"
+        title="Delete"
+        accentWord="template?"
+        description={
+          deletingTemplate
+            ? `Delete raid template "${deletingTemplate.name}"? Existing scheduled raids created from this template will not be affected.`
+            : ""
+        }
+        confirmLabel="Delete template"
+        busy={Boolean(deletingTemplate && busyId === deletingTemplate.id)}
+        onConfirm={handleConfirmDeleteTemplate}
+      />
     </div>
   );
 }

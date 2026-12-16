@@ -84,6 +84,12 @@ export function GuildShell({
 
   return (
     <div className="min-h-dvh pb-24 lg:flex lg:pb-0">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-full focus:bg-[#0a84ff] focus:px-4 focus:py-2 focus:text-xs focus:font-semibold focus:text-white"
+      >
+        Skip to main content
+      </a>
       {/* Desktop Sidebar */}
       <aside className="hidden lg:sticky lg:top-0 lg:flex lg:h-dvh lg:w-[272px] lg:shrink-0 lg:flex-col lg:border-r lg:border-white/[0.07] lg:bg-[#0e0e12]/90 lg:px-4 lg:py-5 lg:backdrop-blur-xl">
         {/* Guild Identity Card */}
@@ -121,6 +127,7 @@ export function GuildShell({
               <Link
                 key={item.href}
                 href={item.href}
+                aria-current={item.active ? "page" : undefined}
                 className={cn(
                   "flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors",
                   item.active
@@ -203,7 +210,10 @@ export function GuildShell({
       </header>
 
       {/* Main Content Canvas */}
-      <main className="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-10 lg:py-8">
+      <main
+        id="main-content"
+        className="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-10 lg:py-8"
+      >
         <div className="mx-auto w-full max-w-5xl">{children}</div>
       </main>
 
@@ -218,6 +228,7 @@ export function GuildShell({
             <Link
               key={item.href}
               href={item.href}
+              aria-current={item.active ? "page" : undefined}
               className={cn(
                 "flex flex-col items-center justify-center gap-1 rounded-2xl py-2 text-[10px] font-medium transition-colors",
                 item.active

@@ -252,27 +252,41 @@ export async function loadRaidWorkspaceData(
   const raidSize = raidRow.size as RaidSize;
   const staff = isStaffRole(role);
 
-  const [signupsRes, myCharsRes, versionsRes] = await Promise.all([
-    supabase
-      .from("raid_signups")
-      .select(RAID_SIGNUPS_SELECT_QUERY)
-      .eq("guild_id", guildId)
-      .eq("raid_id", raidId)
-      .order("signed_at", { ascending: true }),
-    supabase
-      .from("characters")
-      .select("id, name, surname, class_name, main_spec, off_spec, claim_status")
-      .eq("guild_id", guildId)
-      .eq("user_id", userId)
-      .order("name", { ascending: true }),
-    supabase
-      .from("raid_roster_versions")
-      .select("id, revision, state, published_at")
-      .eq("guild_id", guildId)
-      .eq("raid_id", raidId)
-      .order("revision", { ascending: false })
-      .limit(10),
-  ]);
+  const [signupsRes, myCharsRes, latestDraftRes, latestPublishedRes] =
+    await Promise.all([
+      supabase
+        .from("raid_signups")
+        .select(RAID_SIGNUPS_SELECT_QUERY)
+        .eq("guild_id", guildId)
+        .eq("raid_id", raidId)
+        .order("signed_at", { ascending: true }),
+      supabase
+        .from("characters")
+        .select("id, name, surname, class_name, main_spec, off_spec, claim_status")
+        .eq("guild_id", guildId)
+        .eq("user_id", userId)
+        .order("name", { ascending: true }),
+      staff
+        ? supabase
+            .from("raid_roster_versions")
+            .select("id, revision, state, published_at")
+            .eq("guild_id", guildId)
+            .eq("raid_id", raidId)
+            .eq("state", "draft")
+            .order("revision", { ascending: false })
+            .limit(1)
+            .maybeSingle()
+        : Promise.resolve({ data: null, error: null }),
+      supabase
+        .from("raid_roster_versions")
+        .select("id, revision, state, published_at")
+        .eq("guild_id", guildId)
+        .eq("raid_id", raidId)
+        .eq("state", "published")
+        .order("revision", { ascending: false })
+        .limit(1)
+        .maybeSingle(),
+    ]);
 
   if (signupsRes.error) {
     return {
@@ -370,12 +384,8 @@ export async function loadRaidWorkspaceData(
     }),
   );
 
-  const versions = versionsRes.data ?? [];
-  const latestDraftMeta = staff
-    ? (versions.find((v) => v.state === "draft") ?? null)
-    : null;
-  const latestPublishedMeta =
-    versions.find((v) => v.state === "published") ?? null;
+  const latestDraftMeta = staff ? (latestDraftRes.data ?? null) : null;
+  const latestPublishedMeta = latestPublishedRes.data ?? null;
 
   const versionIdsToLoad = [latestDraftMeta?.id, latestPublishedMeta?.id].filter(
     (id): id is string => Boolean(id),

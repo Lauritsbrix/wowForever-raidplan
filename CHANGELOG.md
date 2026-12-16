@@ -2,22 +2,33 @@
 
 All notable changes to **WoW Forever Raid Manager** are documented in this file.
 
-## [Unreleased] — Phase 4: Consumes & Discord Integration (Partial Live Verification)
+## [Unreleased] — Phase 5: Release Readiness & Hardening (Pending Owner Approval)
+
+### Added
+- Styled Next.js error and loading boundaries: `app/error.tsx`, `app/global-error.tsx`, and `app/g/[slug]/loading.tsx`.
+- Reusable accessible `ConfirmDialog` (`components/ui/confirm-dialog.tsx`) built on `AppClipDialog`, replacing all 5 native `window.confirm()` calls (`raid-workspace.tsx`, `discord-settings-card.tsx`, `characters-workspace.tsx`, `members-workspace.tsx`) and guarding raid/consume template deletions.
+- Production HTTP security headers in `next.config.ts` (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`).
+- Production operations & release runbook (`docs/operations.md`) covering deployment order, all 7 SQL migrations, backup/rollback procedures, observability, known limitations, and real guild pilot checklist.
+- Phase 5 regression test suite (`tests/unit/phase5-release-hardening.test.ts`) covering >10-draft published-roster loading, 10/20/40-player deterministic drafting performance, security headers, and expanded Playwright E2E coverage across `375px`, `768px`, `1024px`, and `1440px` viewports + keyboard navigation + 404 + unsigned Discord webhook 401 checks.
+
+### Changed
+- Replaced developer rollout stepper on `/g/[slug]` (`app/g/[slug]/page.tsx`) with the operational guild dashboard showing next upcoming raid, user's signup status, own registered characters, personal consume readiness for the next raid, and guild snapshot.
+- Deduplicated per-request Supabase auth/guild lookups across layout and pages using React `cache()` in `lib/auth/session.ts` (eliminating 4 redundant DB roundtrips per guild page navigation).
+- Fixed `loadRaidWorkspaceData` (`features/raids/queries.ts`) to query the latest `draft` and latest `published` roster versions directly (`limit(1)` each) instead of `.limit(10)` across combined versions, preventing published rosters from disappearing after >10 subsequent draft revisions.
+- Improved accessibility & responsive polish: skip-to-main link and `aria-current="page"` in `GuildShell`, improved muted text contrast (`--text-muted: #8a8a94`), `aria-label`s on icon-only buttons and consume rule editor inputs, stable row keys and template dropdown reset in `RaidConsumesPanel`, fresh template loading on modal open in `RaidDiscordPanel`, and tightened 375px mobile slot actions in `GroupTableCard`.
+- Reconciled `plan.md`, `README.md`, `docs/infrastructure.md`, and `docs/architecture.md` to remove obsolete cron references and list all 7 migrations in order.
+
+## [0.4.0] — 2026-12-16 — Phase 4: Consumes & Discord Integration (Approved)
 
 ### Fixed (Phase 4 Live Verification & Technical Review)
 - Preserved Supabase Root 2021 CA TLS certificate verification in `lib/discord/db.ts` (`6df995d`) and shortened off-spec button `custom_id` prefix to `raid_os:` (`<= 93` chars, within Discord's 100-char limit) (`5ee9fcc`).
-- Fixed button-triggered bulk Signup Reminder DMs (`remind_send:signup_reminder:...`) to return Discord `DEFERRED_UPDATE_MESSAGE` (`type: 6`) instead of spawning a second ephemeral message, cleared Send/Edit buttons (`components: []`) in the deferred follow-up patch, and wrapped `after()` in `try/catch` to prevent stuck interactions.
-- Added atomic duplicate protection (`discordClaimInteraction`) on `raid_os:` off-spec toggles, strict UUID validation on all parsed `custom_id` / select IDs, top-level error handling in `POST /api/discord/interactions`, upfront officer authorization checks on multi-raid `/remind`, and single-roundtrip state updates on `consume_toggle:`.
-- Preserved existing `allow_offspec` consent when re-clicking Going/Tentative on an announcement card for the same character, tightened modal input label & embed field lengths within Discord limits, and fixed client-side resynchronization in `RaidWorkspace` and `RaidConsumesPanel` on server refresh.
-- Added comprehensive Phase 4 interaction regression suite (`tests/unit/discord-interactions-review.test.ts`).
+- Fixed button-triggered bulk Signup Reminder DMs (`remind_send:signup_reminder:...`) to return Discord `DEFERRED_UPDATE_MESSAGE` (`type: 6`), clear Send/Edit buttons (`components: []`) on completion, and wrap `after()` in `try/catch` (`d4a2451`).
+- Added duplicate protection on `raid_os:`, strict UUID validation, upfront multi-raid `/remind` authorization, single-roundtrip `consume_toggle:`, preserved off-spec consent on re-click, Discord embed/modal limit clamping, and website client-state resync (`d4a2451`).
+- Initialized personal consume database records cleanly for both published and preliminary rosters in migration `202612160002_discord_consumes_records.sql` (`62fdb9a`).
 
-### Verified Live (ChatGPT + Project Owner)
-- Phase 4 migration (`202612160001_phase4_consumes_and_discord.sql`) applied; restricted `discord_bot_runtime` role configured.
-- Discord bot installed and linked to Test guild; Interactions endpoint verified.
-- Raid announcement delivered; Discord Going signup (`Mc Einar`), private confirmation, and optional off-spec button verified.
-
-### Pending Live Verification
-- Slash command registration, `/consumes` synchronization, `/remind` delivery and failure handling, duplicate protection, roster announcement updates, and off-spec toggle synchronization.
+### Verified Live & Approved (ChatGPT + Project Owner)
+- Bot installation & guild linking, raid announcements, Discord signup with approved character, optional off-spec consent & website sync, `/consumes` bidirectional sync, `/remind` manual raid channel reminders, private signup DM reminders (confirmed receipt + exclusion of already-responded members), in-place published roster message updates, and duplicate interaction protection in Dev Supabase.
+- Blocked DM delivery verified via automated simulation; real blocked-DM live verification remains deferred.
 
 ### Added
 - Phase 4 SQL migration (`supabase/migrations/202612160001_phase4_consumes_and_discord.sql`):

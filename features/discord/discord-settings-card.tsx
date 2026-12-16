@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import {
   Card,
   CardContent,
@@ -64,6 +65,7 @@ export function DiscordSettingsCard({
   );
 
   const [busy, setBusy] = React.useState(false);
+  const [unlinkOpen, setUnlinkOpen] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [notice, setNotice] = React.useState<string | null>(null);
 
@@ -121,8 +123,7 @@ export function DiscordSettingsCard({
     router.refresh();
   }
 
-  async function handleUnlink() {
-    if (!window.confirm("Unlink this Discord server from the guild?")) return;
+  async function handleConfirmUnlink() {
     setBusy(true);
     setError(null);
     const res = await unlinkDiscordIntegrationAction(guildId);
@@ -137,6 +138,7 @@ export function DiscordSettingsCard({
       router.refresh();
     }
     setBusy(false);
+    setUnlinkOpen(false);
   }
 
   async function handleSaveTemplate(
@@ -241,7 +243,7 @@ export function DiscordSettingsCard({
                 variant="danger"
                 size="sm"
                 disabled={busy}
-                onClick={handleUnlink}
+                onClick={() => setUnlinkOpen(true)}
               >
                 <Unlink className="h-3.5 w-3.5" />
                 Unlink
@@ -422,6 +424,18 @@ export function DiscordSettingsCard({
           </div>
         </CardContent>
       </Card>
+
+      <ConfirmDialog
+        open={unlinkOpen}
+        onOpenChange={setUnlinkOpen}
+        eyebrow="Discord Integration"
+        title="Unlink"
+        accentWord="Discord?"
+        description="Disconnect this Discord server from your guild. Announcements, /consumes, and /remind will stop working until a server is linked again."
+        confirmLabel="Unlink server"
+        busy={busy}
+        onConfirm={handleConfirmUnlink}
+      />
     </div>
   );
 }

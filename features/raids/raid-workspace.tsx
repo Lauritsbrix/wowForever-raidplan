@@ -20,6 +20,7 @@ import {
 import { AppClipDialog } from "@/components/ui/app-clip-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import {
   Card,
   CardContent,
@@ -206,8 +207,9 @@ export function RaidWorkspace({
   const [slotAssignedRole, setSlotAssignedRole] = React.useState<string>("");
   const [slotLocked, setSlotLocked] = React.useState(false);
 
-  // Publish confirm dialog
+  // Publish & Cancel confirm dialogs
   const [publishOpen, setPublishOpen] = React.useState(false);
+  const [cancelOpen, setCancelOpen] = React.useState(false);
 
   // Edit raid dialog
   const [editRaidOpen, setEditRaidOpen] = React.useState(false);
@@ -583,10 +585,7 @@ export function RaidWorkspace({
     router.refresh();
   }
 
-  async function handleCancelRaid() {
-    if (!window.confirm(`Cancel "${raid.name}"? Signups and drafting will lock.`)) {
-      return;
-    }
+  async function handleConfirmCancelRaid() {
     setBusy(true);
     setError(null);
     const res = await cancelRaidAction({
@@ -600,6 +599,7 @@ export function RaidWorkspace({
       router.refresh();
     }
     setBusy(false);
+    setCancelOpen(false);
   }
 
   const groupCount = raid.size / 5;
@@ -760,7 +760,7 @@ export function RaidWorkspace({
                 variant="danger"
                 size="sm"
                 disabled={busy}
-                onClick={handleCancelRaid}
+                onClick={() => setCancelOpen(true)}
               >
                 <XCircle className="h-3.5 w-3.5" />
                 Cancel
@@ -1355,6 +1355,18 @@ export function RaidWorkspace({
           </div>
         </div>
       </AppClipDialog>
+
+      <ConfirmDialog
+        open={cancelOpen}
+        onOpenChange={setCancelOpen}
+        eyebrow="Cancel Raid"
+        title="Cancel"
+        accentWord="raid?"
+        description={`Cancel "${raid.name}"? Signups, drafting, publishing, and Discord actions for this raid will be permanently locked.`}
+        confirmLabel="Cancel raid"
+        busy={busy}
+        onConfirm={handleConfirmCancelRaid}
+      />
     </div>
   );
 }

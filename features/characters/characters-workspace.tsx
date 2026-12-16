@@ -14,6 +14,7 @@ import {
 import { AppClipDialog } from "@/components/ui/app-clip-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import {
   Card,
   CardContent,
@@ -121,6 +122,8 @@ export function CharactersWorkspace({
   const [editMainSpec, setEditMainSpec] = React.useState("");
   const [editOffSpec, setEditOffSpec] = React.useState("");
   const [editPending, setEditPending] = React.useState(false);
+  const [deletingChar, setDeletingChar] =
+    React.useState<GuildCharacterItem | null>(null);
 
   const myCharacters = characters.filter((c) => c.userId === currentUserId);
   const pendingClaims = staff
@@ -158,14 +161,9 @@ export function CharactersWorkspace({
     setBusyId(null);
   }
 
-  async function handleDelete(character: GuildCharacterItem) {
-    if (
-      !window.confirm(
-        `Remove ${character.name} ${character.surname} from this guild?`,
-      )
-    ) {
-      return;
-    }
+  async function handleConfirmDelete() {
+    if (!deletingChar) return;
+    const character = deletingChar;
     setBusyId(character.id);
     setError(null);
     const res = await deleteCharacterAction({
@@ -178,6 +176,7 @@ export function CharactersWorkspace({
       router.refresh();
     }
     setBusyId(null);
+    setDeletingChar(null);
   }
 
   async function handleSaveSpecs(event: React.FormEvent<HTMLFormElement>) {
@@ -423,7 +422,7 @@ export function CharactersWorkspace({
                     variant="danger"
                     size="sm"
                     disabled={busyId === char.id}
-                    onClick={() => handleDelete(char)}
+                    onClick={() => setDeletingChar(char)}
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                     Remove
@@ -509,8 +508,10 @@ export function CharactersWorkspace({
                           type="button"
                           variant="ghost"
                           size="sm"
+                          aria-label={`Remove ${char.name} ${char.surname}`}
+                          title={`Remove ${char.name} ${char.surname}`}
                           disabled={busyId === char.id}
-                          onClick={() => handleDelete(char)}
+                          onClick={() => setDeletingChar(char)}
                         >
                           <Trash2 className="h-3.5 w-3.5 text-[#ff6961]" />
                         </Button>
@@ -572,6 +573,26 @@ export function CharactersWorkspace({
           </div>
         </form>
       </AppClipDialog>
+
+      <ConfirmDialog
+        open={Boolean(deletingChar)}
+        onOpenChange={(next) => {
+          if (!next) setDeletingChar(null);
+        }}
+        eyebrow="Character Roster"
+        title="Remove"
+        accentWord={
+          deletingChar ? `${deletingChar.name}?` : "character?"
+        }
+        description={
+          deletingChar
+            ? `Remove ${deletingChar.name} ${deletingChar.surname} (${deletingChar.className}) from this guild? Active raid signups using this character will also be removed.`
+            : ""
+        }
+        confirmLabel="Remove character"
+        busy={Boolean(deletingChar && busyId === deletingChar.id)}
+        onConfirm={handleConfirmDelete}
+      />
     </div>
   );
 }
