@@ -36,6 +36,7 @@ Apply all 7 migrations from `supabase/migrations/` in exact filename order:
 5. `202612150005_phase3_raids.sql` — Seeded `raid_types` (10/20/40), `raid_templates`, `raids`, `raid_signups`, `raid_roster_versions`, `raid_slots`, forced RLS, 8 raid RPCs.
 6. `202612160001_phase4_consumes_and_discord.sql` — Consume tables, strict 1:1 `discord_integrations`, `guild_reminder_templates`, `discord_interaction_receipts`, restricted `discord_bot_runtime` role with `EXECUTE` strictly on 9 `public.discord_*` RPCs.
 7. `202612160002_discord_consumes_records.sql` — Initializes `v_slot` / `v_signup` records safely inside `discord_get_personal_consumes_context`.
+8. `202612170001_phase6_guild_sync_ownership_roles.sql` — Phase 6 Slice 1: Blizzard guild link/ranks/roster cache (OD-8 C, OD-9 A), 1-main-per-user claim/main-change ownership, OD-10 B ownership release on rank loss, manual main/off roles, immutable signup role snapshots, OD-4 B raid-start signup lock, and `guild_notifications`.
 
 ### Post-Migration Mandatory Step (Database Role Password)
 In Supabase SQL Editor (never commit the password):

@@ -20,7 +20,10 @@ import {
 } from "@/components/ui/card";
 import { RoleBadge } from "@/components/ui/role-badge";
 import { WowClassIcon, WowSpecIcon } from "@/components/ui/wow-icons";
+import { OfficerNotificationsCard } from "@/features/blizzard-guild/officer-notifications-card";
+import { loadOfficerNotifications } from "@/features/blizzard-guild/queries";
 import { loadRaidConsumeData } from "@/features/consumes/queries";
+import { isStaffRole } from "@/lib/auth/permissions";
 import { requireGuildContext } from "@/lib/auth/session";
 import {
   computeReadinessIndicator,
@@ -28,7 +31,10 @@ import {
 } from "@/lib/consumes/engine";
 import { getWowClassColor } from "@/lib/wow/class-colors";
 import { getRaidCatalogEntry, type RaidTypeId } from "@/lib/wow/raid-catalog";
-import { resolveVerifiedSpecRole, type RaidRole } from "@/lib/wow/spec-roles";
+import {
+  resolveEffectiveSpecRole,
+  type RaidRole,
+} from "@/lib/wow/spec-roles";
 
 function formatInTz(iso: string, timeZone: string): string {
   try {
@@ -74,10 +80,14 @@ export default async function GuildOverviewPage({
   const { slug } = await params;
   const { supabase, user, guild, role } = await requireGuildContext(slug);
 
+  const isStaff = isStaffRole(role);
+
   const [
     { count: memberCount },
     { count: characterCount },
     { count: raidCount },
+    { count: pendingClaimCount },
+    officerNotifications,
     { data: myCharsData },
     { data: upcomingRaids },
   ] = await Promise.all([
@@ -95,11 +105,22 @@ export default async function GuildOverviewPage({
       .select("*", { count: "exact", head: true })
       .eq("guild_id", guild.id)
       .neq("status", "cancelled"),
+    isStaff
+      ? supabase
+          .from("characters")
+          .select("*", { count: "exact", head: true })
+          .eq("guild_id", guild.id)
+          .eq("claim_status", "pending")
+      : Promise.resolve({ count: 0 }),
+    isStaff
+      ? loadOfficerNotifications(supabase, guild.id)
+      : Promise.resolve([]),
     supabase
       .from("characters")
-      .select("id, name, surname, class_name, main_spec, off_spec, claim_status")
+      .select("id, name, surname, class_name, main_spec, main_role, off_spec, off_role, claim_status")
       .eq("guild_id", guild.id)
       .eq("user_id", user.id)
+      .in("claim_status", ["approved", "pending"])
       .order("name", { ascending: true })
       .limit(6),
     supabase
@@ -127,7 +148,7 @@ export default async function GuildOverviewPage({
       supabase
         .from("raid_signups")
         .select(
-          "status, character_id, character:characters!fk_raid_signups_character_same_guild(name, surname, class_name, main_spec)",
+          "status, character_id, signup_main_spec, signup_main_role, character:characters!fk_raid_signups_character_same_guild(name, surname, class_name, main_spec, main_role)",
         )
         .eq("guild_id", guild.id)
         .eq("raid_id", nextRaid.id)
@@ -147,9 +168,23 @@ export default async function GuildOverviewPage({
 
     const signupRow = mySignupRes.data as {
       status: "going" | "tentative" | "declined";
+      signup_main_spec?: string | null;
+      signup_main_role?: RaidRole | null;
       character:
-        | { name: string; surname: string; class_name: string; main_spec: string }
-        | { name: string; surname: string; class_name: string; main_spec: string }[]
+        | {
+            name: string;
+            surname: string;
+            class_name: string;
+            main_spec: string;
+            main_role?: RaidRole | null;
+          }
+        | {
+            name: string;
+            surname: string;
+            class_name: string;
+            main_spec: string;
+            main_role?: RaidRole | null;
+          }[]
         | null;
     } | null;
 
@@ -162,10 +197,11 @@ export default async function GuildOverviewPage({
         mySignupCharName = `${char.name} ${char.surname}`;
         if (signupRow.status !== "declined") {
           effectiveClassName = char.class_name;
-          effectiveRole = resolveVerifiedSpecRole(
-            char.class_name,
-            char.main_spec,
-          );
+          effectiveRole = resolveEffectiveSpecRole({
+            confirmedRole: signupRow.signup_main_role ?? char.main_role ?? null,
+            className: char.class_name,
+            specName: signupRow.signup_main_spec ?? char.main_spec,
+          });
         }
       }
     }
@@ -187,10 +223,10 @@ export default async function GuildOverviewPage({
         effectiveClassName = snap.class_name ?? effectiveClassName;
         effectiveRole =
           (pubSlot.assigned_role as RaidRole | null) ??
-          resolveVerifiedSpecRole(
-            effectiveClassName,
-            pubSlot.assigned_spec ?? snap.main_spec ?? null,
-          );
+          resolveEffectiveSpecRole({
+            className: effectiveClassName,
+            specName: pubSlot.assigned_spec ?? snap.main_spec ?? null,
+          });
       }
     }
 
@@ -226,6 +262,16 @@ export default async function GuildOverviewPage({
         </div>
         <RoleBadge role={role} />
       </div>
+
+      {/* Officer Actionable Notifications (Staff Only) */}
+      {isStaff ? (
+        <OfficerNotificationsCard
+          guildId={guild.id}
+          guildSlug={guild.slug}
+          notifications={officerNotifications}
+          pendingClaimCount={pendingClaimCount ?? 0}
+        />
+      ) : null}
 
       {/* Top Row: Next Upcoming Raid + Guild Snapshot */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">

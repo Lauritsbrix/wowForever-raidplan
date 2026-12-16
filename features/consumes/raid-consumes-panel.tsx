@@ -34,7 +34,10 @@ import {
   type ReadinessStatus,
 } from "@/lib/consumes/engine";
 import type { DraftRosterSlot } from "@/lib/draft/engine";
-import { resolveVerifiedSpecRole, type RaidRole } from "@/lib/wow/spec-roles";
+import {
+  resolveEffectiveSpecRole,
+  type RaidRole,
+} from "@/lib/wow/spec-roles";
 
 interface RaidConsumesPanelProps {
   guildId: string;
@@ -152,7 +155,12 @@ export function RaidConsumesPanel({
   const myClassName = mySlot?.className ?? mySignup?.className ?? null;
   const mySpec = mySlot?.assignedSpec ?? mySignup?.mainSpec ?? null;
   const myRole: RaidRole | null =
-    mySlot?.assignedRole ?? resolveVerifiedSpecRole(myClassName, mySpec);
+    mySlot?.assignedRole ??
+    resolveEffectiveSpecRole({
+      confirmedRole: mySignup?.confirmedMainRole,
+      className: myClassName,
+      specName: mySpec,
+    });
 
   const myConsumes = React.useMemo(
     () =>
@@ -185,7 +193,10 @@ export function RaidConsumesPanel({
         className: s.className,
         assignedRole:
           s.assignedRole ??
-          resolveVerifiedSpecRole(s.className, s.assignedSpec ?? s.mainSpec),
+          resolveEffectiveSpecRole({
+            className: s.className,
+            specName: s.assignedSpec ?? s.mainSpec,
+          }),
         source: "roster",
       });
     }
@@ -196,7 +207,11 @@ export function RaidConsumesPanel({
         userId: su.userId,
         characterName: su.characterName,
         className: su.className,
-        assignedRole: resolveVerifiedSpecRole(su.className, su.mainSpec),
+        assignedRole: resolveEffectiveSpecRole({
+          confirmedRole: su.confirmedMainRole,
+          className: su.className,
+          specName: su.mainSpec,
+        }),
         source: "signup",
       });
     }

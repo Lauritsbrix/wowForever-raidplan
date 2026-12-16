@@ -1,3 +1,5 @@
+import { BlizzardGuildSettingsCard } from "@/features/blizzard-guild/blizzard-guild-settings-card";
+import { loadBlizzardGuildSettings } from "@/features/blizzard-guild/queries";
 import { ConsumeTemplatesCard } from "@/features/consumes/consume-templates-card";
 import { loadGuildConsumeTemplates } from "@/features/consumes/queries";
 import { DiscordSettingsCard } from "@/features/discord/discord-settings-card";
@@ -7,6 +9,7 @@ import {
   type AuditItem,
   type TransferCandidate,
 } from "@/features/guilds/settings-workspace";
+import { isBlizzardArmoryConfigured } from "@/lib/armory/provider";
 import {
   canManageConsumesAndReminders,
   canTransferOwnership,
@@ -92,12 +95,13 @@ export default async function GuildSettingsPage({
   }
 
   const isStaff = canManageConsumesAndReminders(role);
-  const [discordSettings, consumeTemplatesRes] = isStaff
+  const [discordSettings, consumeTemplatesRes, blizzardSettings] = isStaff
     ? await Promise.all([
         loadGuildDiscordSettings(supabase, guild.id),
         loadGuildConsumeTemplates(supabase, guild.id),
+        loadBlizzardGuildSettings(supabase, guild.id),
       ])
-    : [null, null];
+    : [null, null, null];
 
   const appId = getDiscordApplicationId();
   const botInstallUrl = appId ? buildDiscordBotInstallUrl(appId) : null;
@@ -110,6 +114,16 @@ export default async function GuildSettingsPage({
         transferCandidates={transferCandidates}
         auditLogs={auditLogs}
       />
+
+      {isStaff && blizzardSettings ? (
+        <BlizzardGuildSettingsCard
+          guildId={guild.id}
+          defaultRegion={guild.region}
+          armoryConfigured={isBlizzardArmoryConfigured()}
+          canChangeExistingLink={role === "owner" || role === "admin"}
+          settings={blizzardSettings}
+        />
+      ) : null}
 
       {isStaff && discordSettings ? (
         <DiscordSettingsCard

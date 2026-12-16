@@ -2,6 +2,20 @@
 
 All notable changes to **WoW Forever Raid Manager** are documented in this file.
 
+## [Unreleased] — Phase 6 (Slice 1): Blizzard Guild Sync, Rank Filtering, 1-Main Ownership, Manual Roles & Officer Notifications
+
+### Added
+- Additive SQL migration `supabase/migrations/202612170001_phase6_guild_sync_ownership_roles.sql` (preserving all prior migrations `0001`–`202612160002`):
+  - `blizzard_guild_integrations` (1 active app guild per `(region, blizzard_guild_id)` per OD-9 A), `blizzard_guild_ranks` (custom labels + eligibility flags), `blizzard_guild_roster_members` (separate synced roster cache — never bulk-populates `public.characters` per OD-8 Revised C), and `guild_notifications` (staff-only forced RLS).
+  - Minimal additive columns & unique partial indexes on `characters` enforcing strictly 1 approved main and at most 1 active pending request per player per guild, plus `'released'` claim status for OD-10 B immediate ownership release on rank loss / guild departure and main switching.
+  - Immutable signup snapshot columns (`signup_main_spec`, `signup_main_role`, `signup_off_spec`, `signup_off_role`) on `raid_signups` + raid-start signup hard-lock (`now() >= raid.start_at`, OD-4 B) across website and `discord_bot_runtime` RPCs.
+  - Hardened `SECURITY DEFINER` RPCs: `upsert_blizzard_guild_integration`, `save_blizzard_guild_ranks`, `record_blizzard_guild_sync_failure`, `commit_blizzard_guild_sync`, `submit_character_claim`, `review_character_claim` (atomic main switch + competing claim rejection), `update_character_specs_and_roles`, `officer_release_or_reassign_character`, `dismiss_guild_notification`.
+- Blizzard Guild Sync settings UI (`features/blizzard-guild/blizzard-guild-settings-card.tsx` on `/g/[slug]/settings`): live guild validation, Owner/Admin link-change confirmation, visual Guild Rank Settings table (checkboxes + custom labels + character counts), manual **Sync Guild** with upcoming-raid Impact Preview & Confirm modal.
+- Officer Action Center (`features/blizzard-guild/officer-notifications-card.tsx` on `/g/[slug]`): actionable guild-scoped notifications for claims, main changes, immediate character role updates (zero Discord alert), sync errors, and rank-loss releases.
+- Upgraded Character Claim, Main Change & Role Management (`features/characters/claim-character-modal.tsx`, `features/characters/characters-workspace.tsx`): searchable/filterable eligible synced roster picker, mandatory manual main/off role selection (with explicit Tank/DPS prompt for Druid `Feral Combat` `134`), **Change Main Character** (existing main stays active until approval), immediate self-service **Specs & Roles** editing, Officer Pending Claims queue with competing-claim conflict badges, and Officer Release/Reassign modal.
+- Manual role precedence (`resolveEffectiveSpecRole` in `lib/wow/spec-roles.ts`) integrated into deterministic drafting (`lib/draft/engine.ts`), raid signups (`features/raids/queries.ts`), personal consumes (`features/consumes/raid-consumes-panel.tsx`), and Guild Dashboard (`app/g/[slug]/page.tsx`).
+- TDD unit & contract tests (`tests/unit/phase6-slice1-sync-ownership-roles.test.ts`).
+
 ## [Unreleased] — Phase 6A (Slice 0b): Live 9-Class Armory Fixtures & Blizzard Guild Roster Sync Engine
 
 ### Added

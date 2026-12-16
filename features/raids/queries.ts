@@ -39,8 +39,10 @@ export interface MemberCharacterOption {
   surname: string;
   className: string;
   mainSpec: string;
+  mainRole: RaidRole | null;
   offSpec: string | null;
-  claimStatus: "pending" | "approved" | "rejected";
+  offRole: RaidRole | null;
+  claimStatus: "pending" | "approved" | "rejected" | "released";
 }
 
 export interface RaidSignupDetail extends DraftSignupInput {
@@ -66,7 +68,7 @@ export interface RaidWorkspaceData {
 }
 
 export const RAID_SIGNUPS_SELECT_QUERY =
-  "id, user_id, character_id, status, allow_offspec, note, signed_at, owner:profiles!raid_signups_user_id_fkey(display_name), character:characters!fk_raid_signups_character_same_guild(id, name, surname, class_name, main_spec, off_spec, claim_status)";
+  "id, user_id, character_id, status, allow_offspec, note, signed_at, signup_main_spec, signup_main_role, signup_off_spec, signup_off_role, owner:profiles!raid_signups_user_id_fkey(display_name), character:characters!fk_raid_signups_character_same_guild(id, name, surname, class_name, main_spec, main_role, off_spec, off_role, claim_status)";
 
 function parseConstraints(raw: unknown): RaidConstraints {
   if (!raw || typeof raw !== "object") {
@@ -262,9 +264,12 @@ export async function loadRaidWorkspaceData(
         .order("signed_at", { ascending: true }),
       supabase
         .from("characters")
-        .select("id, name, surname, class_name, main_spec, off_spec, claim_status")
+        .select(
+          "id, name, surname, class_name, main_spec, main_role, off_spec, off_role, claim_status",
+        )
         .eq("guild_id", guildId)
         .eq("user_id", userId)
+        .eq("claim_status", "approved")
         .order("name", { ascending: true }),
       staff
         ? supabase
@@ -322,6 +327,10 @@ export async function loadRaidWorkspaceData(
     allow_offspec: boolean;
     note: string | null;
     signed_at: string;
+    signup_main_spec: string | null;
+    signup_main_role: RaidRole | null;
+    signup_off_spec: string | null;
+    signup_off_role: RaidRole | null;
     owner: { display_name: string } | { display_name: string }[] | null;
     character:
       | {
@@ -330,8 +339,10 @@ export async function loadRaidWorkspaceData(
           surname: string;
           class_name: string;
           main_spec: string;
+          main_role: RaidRole | null;
           off_spec: string | null;
-          claim_status: "pending" | "approved" | "rejected";
+          off_role: RaidRole | null;
+          claim_status: "pending" | "approved" | "rejected" | "released";
         }
       | {
           id: string;
@@ -339,8 +350,10 @@ export async function loadRaidWorkspaceData(
           surname: string;
           class_name: string;
           main_spec: string;
+          main_role: RaidRole | null;
           off_spec: string | null;
-          claim_status: "pending" | "approved" | "rejected";
+          off_role: RaidRole | null;
+          claim_status: "pending" | "approved" | "rejected" | "released";
         }[]
       | null;
   }
@@ -348,20 +361,27 @@ export async function loadRaidWorkspaceData(
   const signups: RaidSignupDetail[] = (
     (signupsRes.data ?? []) as unknown as RawSignupRow[]
   )
-    .map((row) => {
+    .map((row): RaidSignupDetail | null => {
       const owner = Array.isArray(row.owner) ? row.owner[0] : row.owner;
       const char = Array.isArray(row.character)
         ? row.character[0]
         : row.character;
       if (!char) return null;
+      // Preserve immutable signup spec & role snapshot from signup time (fallback to character only for legacy rows)
       return {
         signupId: row.id,
         userId: row.user_id,
         characterId: row.character_id,
         characterName: `${char.name} ${char.surname}`,
         className: char.class_name,
-        mainSpec: char.main_spec,
-        offSpec: char.off_spec,
+        mainSpec: row.signup_main_spec ?? char.main_spec,
+        offSpec: row.signup_off_spec !== undefined && row.signup_main_spec !== null
+          ? row.signup_off_spec
+          : char.off_spec,
+        confirmedMainRole: row.signup_main_role ?? char.main_role ?? null,
+        confirmedOffRole: row.signup_main_spec !== null
+          ? (row.signup_off_role ?? null)
+          : (char.off_role ?? null),
         claimStatus: char.claim_status,
         signupStatus: row.status,
         allowOffspec: row.allow_offspec,
@@ -379,7 +399,9 @@ export async function loadRaidWorkspaceData(
       surname: c.surname,
       className: c.class_name,
       mainSpec: c.main_spec,
+      mainRole: (c.main_role as RaidRole | null) ?? null,
       offSpec: c.off_spec,
+      offRole: (c.off_role as RaidRole | null) ?? null,
       claimStatus: c.claim_status,
     }),
   );

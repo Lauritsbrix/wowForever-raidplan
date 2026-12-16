@@ -214,7 +214,7 @@ describe("Phase 5 release hardening & regression tests", () => {
     const migrations = readdirSync(path.join(ROOT, "supabase/migrations"))
       .filter((f) => f.endsWith(".sql"))
       .sort();
-    expect(migrations).toEqual([
+    expect(migrations.slice(0, 7)).toEqual([
       "202612150001_phase1_core_schema.sql",
       "202612150002_phase1_rls_and_rpcs.sql",
       "202612150003_phase1_permissions.sql",

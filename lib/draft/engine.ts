@@ -1,5 +1,6 @@
 import { isValidRaidSize, type RaidSize } from "@/lib/wow/raid-catalog";
 import {
+  resolveEffectiveSpecRole,
   resolveVerifiedSpecRole,
   type RaidRole,
   type SpecRoleResolver,
@@ -29,7 +30,9 @@ export interface DraftSignupInput {
   className: string;
   mainSpec: string;
   offSpec: string | null;
-  claimStatus: "pending" | "approved" | "rejected";
+  confirmedMainRole?: RaidRole | null;
+  confirmedOffRole?: RaidRole | null;
+  claimStatus: "pending" | "approved" | "rejected" | "released";
   signupStatus: "going" | "tentative" | "declined";
   allowOffspec: boolean;
   signedAt: string;
@@ -80,6 +83,8 @@ export interface BenchEntry {
   className: string;
   mainSpec: string;
   offSpec: string | null;
+  mainRole?: RaidRole | null;
+  offRole?: RaidRole | null;
   signupStatus: "going" | "tentative" | "declined";
   allowOffspec: boolean;
   signedAt: string;
@@ -273,6 +278,20 @@ export function draftRaidRoster(input: DraftInput): DraftResult {
     className: signup.className,
     mainSpec: signup.mainSpec,
     offSpec: signup.offSpec,
+    mainRole: resolveEffectiveSpecRole({
+      confirmedRole: signup.confirmedMainRole,
+      className: signup.className,
+      specName: signup.mainSpec,
+      resolver,
+    }),
+    offRole: signup.offSpec
+      ? resolveEffectiveSpecRole({
+          confirmedRole: signup.confirmedOffRole,
+          className: signup.className,
+          specName: signup.offSpec,
+          resolver,
+        })
+      : null,
     signupStatus: signup.signupStatus,
     allowOffspec: signup.allowOffspec,
     signedAt: signup.signedAt,
@@ -301,15 +320,25 @@ export function draftRaidRoster(input: DraftInput): DraftResult {
     const options: CandidateOption[] = [];
 
     if (roleQuotas === null) {
-      // No role quotas configured -> fill by main spec without requiring role resolution
+      // No role quotas configured -> fill by main spec using confirmed role if available
       options.push({
         spec: signup.mainSpec,
-        role: resolver(signup.className, signup.mainSpec),
+        role: resolveEffectiveSpecRole({
+          confirmedRole: signup.confirmedMainRole,
+          className: signup.className,
+          specName: signup.mainSpec,
+          resolver,
+        }),
         bucket: "any",
         isOffspec: false,
       });
     } else {
-      const mainRole = resolver(signup.className, signup.mainSpec);
+      const mainRole = resolveEffectiveSpecRole({
+        confirmedRole: signup.confirmedMainRole,
+        className: signup.className,
+        specName: signup.mainSpec,
+        resolver,
+      });
       if (mainRole) {
         options.push({
           spec: signup.mainSpec,
@@ -321,11 +350,15 @@ export function draftRaidRoster(input: DraftInput): DraftResult {
       if (
         signup.allowOffspec &&
         signup.offSpec &&
-        signup.offSpec.trim().length > 0 &&
-        signup.offSpec.trim().toLowerCase() !==
-          signup.mainSpec.trim().toLowerCase()
+        signup.offSpec.trim().length > 0
       ) {
-        const offRole = resolver(signup.className, signup.offSpec);
+        const offRole = resolveEffectiveSpecRole({
+          confirmedRole: signup.confirmedOffRole,
+          className: signup.className,
+          specName: signup.offSpec,
+          resolver,
+        });
+        // Allow off-spec when it offers a distinct role (supports Feral Tank main + Feral DPS off as well!)
         if (offRole && offRole !== mainRole) {
           options.push({
             spec: signup.offSpec.trim(),

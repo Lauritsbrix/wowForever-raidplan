@@ -3,9 +3,12 @@
 import { revalidatePath } from "next/cache";
 import {
   characterActionTargetSchema,
+  officerReleaseOrReassignSchema,
   previewCharacterSchema,
   registerCharacterSchema,
   reviewClaimSchema,
+  submitCharacterClaimSchema,
+  updateCharacterSpecsAndRolesSchema,
   updateCharacterSpecsSchema,
 } from "@/features/characters/schemas";
 import type { ActionResult } from "@/features/guilds/actions";
@@ -18,6 +21,10 @@ import { parseCharacterIdentifier } from "@/lib/armory/spec-detection";
 import { isStaffRole, type GuildRole } from "@/lib/auth/permissions";
 import { checkRateLimit } from "@/lib/auth/rate-limit";
 import { requireAuthenticatedUser } from "@/lib/auth/session";
+import {
+  getForeverClassByName,
+  getForeverSpecForClass,
+} from "@/lib/wow/forever-catalog";
 
 async function getActiveMembership(
   supabase: Awaited<ReturnType<typeof requireAuthenticatedUser>>["supabase"],
@@ -345,6 +352,209 @@ export async function reviewCharacterClaimAction(
 
   revalidatePath(`/g/${membership.slug}`);
   revalidatePath(`/g/${membership.slug}/characters`);
+  return { ok: true };
+}
+
+export async function submitCharacterClaimAction(
+  input: unknown,
+): Promise<ActionResult<{ id: string; claimStatus: string; requestKind: string }>> {
+  const parsed = submitCharacterClaimSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: parsed.error.issues[0]?.message ?? "Invalid character claim request.",
+    };
+  }
+
+  const identifier = parseCharacterIdentifier(parsed.data.characterSlug);
+  if (!identifier.ok) {
+    return { ok: false, error: identifier.error };
+  }
+
+  const { supabase, user } = await requireAuthenticatedUser();
+  const membership = await getActiveMembership(
+    supabase,
+    parsed.data.guildId,
+    user.id,
+  );
+  if (!membership) {
+    return { ok: false, error: "Guild access denied." };
+  }
+
+  const rate = checkRateLimit(`armory:claim:${user.id}`, 10, 60_000);
+  if (!rate.allowed) {
+    return {
+      ok: false,
+      error: `Too many claim requests. Please wait ${rate.retryAfterSeconds}s.`,
+    };
+  }
+
+  // Always verify character server-side via official Blizzard Armory API
+  const refreshed = await defaultArmoryProvider.refreshCharacter({
+    region: parsed.data.region,
+    characterSlug: identifier.slug,
+  });
+  if (!refreshed.ok) {
+    return { ok: false, error: refreshed.message };
+  }
+
+  const char = refreshed.data;
+  const cleanMainSpec = parsed.data.mainSpec.trim();
+  const cleanOffSpec =
+    parsed.data.offSpec && parsed.data.offSpec.trim().length > 0
+      ? parsed.data.offSpec.trim()
+      : null;
+
+  const classEntry = getForeverClassByName(char.className);
+  const mainSpecEntry = getForeverSpecForClass(
+    classEntry?.id ?? char.className,
+    cleanMainSpec,
+  );
+  const offSpecEntry = cleanOffSpec
+    ? getForeverSpecForClass(classEntry?.id ?? char.className, cleanOffSpec)
+    : undefined;
+
+  const { data, error } = await supabase.rpc("submit_character_claim", {
+    p_guild_id: parsed.data.guildId,
+    p_external_id: char.externalId,
+    p_region: char.region,
+    p_character_slug: char.characterSlug,
+    p_name: char.name,
+    p_surname: char.surname,
+    p_level: char.level,
+    p_class_id: classEntry?.id ?? null,
+    p_class_name: char.className,
+    p_race_name: char.raceName,
+    p_faction: char.faction,
+    p_armory_guild_name: char.armoryGuildName,
+    p_ruleset: char.ruleset,
+    p_blizzard_rank: null,
+    p_main_spec: mainSpecEntry?.name ?? cleanMainSpec,
+    p_main_spec_id: mainSpecEntry?.id ?? null,
+    p_main_role: parsed.data.mainRole,
+    p_off_spec: offSpecEntry?.name ?? cleanOffSpec,
+    p_off_spec_id: offSpecEntry?.id ?? null,
+    p_off_role: cleanOffSpec ? (parsed.data.offRole ?? null) : null,
+    p_observed_active_spec: char.observedActiveSpec,
+    p_observed_alt_spec: char.observedAltSpec,
+    p_observed_spec_ambiguous: char.observedSpecAmbiguous,
+    p_specializations_json: char.specializationsSnapshot,
+  });
+
+  if (error || !data) {
+    return {
+      ok: false,
+      error: error?.message ?? "Could not submit character claim.",
+    };
+  }
+
+  revalidatePath(`/g/${membership.slug}`);
+  revalidatePath(`/g/${membership.slug}/characters`);
+  const row = data as { id: string; claim_status: string; request_kind: string };
+  return {
+    ok: true,
+    data: {
+      id: row.id,
+      claimStatus: row.claim_status,
+      requestKind: row.request_kind,
+    },
+  };
+}
+
+export async function updateCharacterSpecsAndRolesAction(
+  input: unknown,
+): Promise<ActionResult> {
+  const parsed = updateCharacterSpecsAndRolesSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: parsed.error.issues[0]?.message ?? "Invalid spec or role update.",
+    };
+  }
+
+  const { supabase, user } = await requireAuthenticatedUser();
+  const membership = await getActiveMembership(
+    supabase,
+    parsed.data.guildId,
+    user.id,
+  );
+  if (!membership) {
+    return { ok: false, error: "Guild access denied." };
+  }
+
+  const { data: charRow } = await supabase
+    .from("characters")
+    .select("class_id, class_name")
+    .eq("id", parsed.data.characterId)
+    .eq("guild_id", parsed.data.guildId)
+    .maybeSingle();
+
+  const cleanMainSpec = parsed.data.mainSpec.trim();
+  const cleanOffSpec =
+    parsed.data.offSpec && parsed.data.offSpec.trim().length > 0
+      ? parsed.data.offSpec.trim()
+      : null;
+
+  const classKey = charRow?.class_id ?? charRow?.class_name;
+  const mainSpecEntry = getForeverSpecForClass(classKey, cleanMainSpec);
+  const offSpecEntry = cleanOffSpec
+    ? getForeverSpecForClass(classKey, cleanOffSpec)
+    : undefined;
+
+  const { error } = await supabase.rpc("update_character_specs_and_roles", {
+    p_guild_id: parsed.data.guildId,
+    p_character_id: parsed.data.characterId,
+    p_main_spec: mainSpecEntry?.name ?? cleanMainSpec,
+    p_main_spec_id: mainSpecEntry?.id ?? null,
+    p_main_role: parsed.data.mainRole,
+    p_off_spec: offSpecEntry?.name ?? cleanOffSpec,
+    p_off_spec_id: offSpecEntry?.id ?? null,
+    p_off_role: cleanOffSpec ? (parsed.data.offRole ?? null) : null,
+  });
+
+  if (error) {
+    return { ok: false, error: error.message };
+  }
+
+  revalidatePath(`/g/${membership.slug}`);
+  revalidatePath(`/g/${membership.slug}/characters`);
+  return { ok: true };
+}
+
+export async function officerReleaseOrReassignCharacterAction(
+  input: unknown,
+): Promise<ActionResult> {
+  const parsed = officerReleaseOrReassignSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, error: "Invalid character ownership action." };
+  }
+
+  const { supabase, user } = await requireAuthenticatedUser();
+  const membership = await getActiveMembership(
+    supabase,
+    parsed.data.guildId,
+    user.id,
+  );
+  if (!membership || !isStaffRole(membership.role)) {
+    return {
+      ok: false,
+      error: "Only guild Officers, Admins, or the Owner can release or reassign characters.",
+    };
+  }
+
+  const { error } = await supabase.rpc("officer_release_or_reassign_character", {
+    p_guild_id: parsed.data.guildId,
+    p_character_id: parsed.data.characterId,
+    p_new_owner_user_id: parsed.data.newOwnerUserId ?? null,
+  });
+
+  if (error) {
+    return { ok: false, error: error.message };
+  }
+
+  revalidatePath(`/g/${membership.slug}`);
+  revalidatePath(`/g/${membership.slug}/characters`);
+  revalidatePath(`/g/${membership.slug}/raids`);
   return { ok: true };
 }
 
