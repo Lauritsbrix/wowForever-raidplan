@@ -1,0 +1,507 @@
+{
+  "namespace": "profile-forever-eu",
+  "locale": "en_GB",
+  "retrieved": "2026-12-16",
+  "samples": [
+    {
+      "classId": 4,
+      "specialization_groups": [
+        {
+          "is_active": true,
+          "specializations": [
+            {
+              "specialization": {
+                "id": 253,
+                "name": "Assassination"
+              },
+              "specialization_name": "Assassination",
+              "spent_points": 21
+            },
+            {
+              "specialization": {
+                "id": 38,
+                "name": "Combat"
+              },
+              "specialization_name": "Combat",
+              "spent_points": 30
+            }
+          ]
+        },
+        {
+          "is_active": false,
+          "specializations": [
+            {
+              "specialization": {
+                "id": 38,
+                "name": "Combat"
+              },
+              "specialization_name": "Combat",
+              "spent_points": 29
+            },
+            {
+              "specialization": {
+                "id": 39,
+                "name": "Subtlety"
+              },
+              "specialization_name": "Subtlety",
+              "spent_points": 22
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "classId": 1,
+      "specialization_groups": [
+        {
+          "is_active": true,
+          "specializations": [
+            {
+              "specialization": {
+                "id": 26,
+                "name": "Arms"
+              },
+              "specialization_name": "Arms",
+              "spent_points": 4
+            },
+            {
+              "specialization": {
+                "id": 256,
+                "name": "Fury"
+              },
+              "specialization_name": "Fury",
+              "spent_points": 15
+            },
+            {
+              "specialization": {
+                "id": 257,
+                "name": "Protection"
+              },
+              "specialization_name": "Protection",
+              "spent_points": 32
+            }
+          ]
+        },
+        {
+          "is_active": false,
+          "specializations": [
+            {
+              "specialization": {
+                "id": 26,
+                "name": "Arms"
+              },
+              "specialization_name": "Arms",
+              "spent_points": 17
+            },
+            {
+              "specialization": {
+                "id": 256,
+                "name": "Fury"
+              },
+              "specialization_name": "Fury",
+              "spent_points": 34
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "classId": 8,
+      "specialization_groups": [
+        {
+          "is_active": false,
+          "specializations": [
+            {
+              "specialization": {
+                "id": 237,
+                "name": "Arcane"
+              },
+              "specialization_name": "Arcane",
+              "spent_points": 35
+            },
+            {
+              "specialization": {
+                "id": 8,
+                "name": "Fire"
+              },
+              "specialization_name": "Fire",
+              "spent_points": 13
+            },
+            {
+              "specialization": {
+                "id": 6,
+                "name": "Frost"
+              },
+              "specialization_name": "Frost",
+              "spent_points": 3
+            }
+          ]
+        },
+        {
+          "is_active": true,
+          "specializations": [
+            {
+              "specialization": {
+                "id": 237,
+                "name": "Arcane"
+              },
+              "specialization_name": "Arcane",
+              "spent_points": 32
+            },
+            {
+              "specialization": {
+                "id": 8,
+                "name": "Fire"
+              },
+              "specialization_name": "Fire",
+              "spent_points": 16
+            },
+            {
+              "specialization": {
+                "id": 6,
+                "name": "Frost"
+              },
+              "specialization_name": "Frost",
+              "spent_points": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "classId": 9,
+      "specialization_groups": [
+        {
+          "is_active": true,
+          "specializations": [
+            {
+              "specialization": {
+                "id": 355,
+                "name": "Affliction"
+              },
+              "specialization_name": "Affliction",
+              "spent_points": 35
+            },
+            {
+              "specialization": {
+                "id": 354,
+                "name": "Demonology"
+              },
+              "specialization_name": "Demonology",
+              "spent_points": 11
+            },
+            {
+              "specialization": {
+                "id": 593,
+                "name": "Destruction"
+              },
+              "specialization_name": "Destruction",
+              "spent_points": 5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "classId": 7,
+      "specialization_groups": [
+        {
+          "is_active": true,
+          "specializations": [
+            {
+              "specialization": {
+                "id": 375,
+                "name": "Elemental Combat"
+              },
+              "specialization_name": "Elemental Combat",
+              "spent_points": 17
+            },
+            {
+              "specialization": {
+                "id": 373,
+                "name": "Enhancement"
+              },
+              "specialization_name": "Enhancement",
+              "spent_points": 34
+            }
+          ]
+        },
+        {
+          "is_active": false,
+          "specializations": [
+            {
+              "specialization": {
+                "id": 373,
+                "name": "Enhancement"
+              },
+              "specialization_name": "Enhancement",
+              "spent_points": 5
+            },
+            {
+              "specialization": {
+                "id": 374,
+                "name": "Restoration"
+              },
+              "specialization_name": "Restoration",
+              "spent_points": 46
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "classId": 3,
+      "specialization_groups": [
+        {
+          "is_active": true,
+          "specializations": [
+            {
+              "specialization": {
+                "id": 50,
+                "name": "Beast Mastery"
+              },
+              "specialization_name": "Beast Mastery",
+              "spent_points": 16
+            },
+            {
+              "specialization": {
+                "id": 163,
+                "name": "Marksmanship"
+              },
+              "specialization_name": "Marksmanship",
+              "spent_points": 8
+            },
+            {
+              "specialization": {
+                "id": 51,
+                "name": "Survival"
+              },
+              "specialization_name": "Survival",
+              "spent_points": 27
+            }
+          ]
+        },
+        {
+          "is_active": false,
+          "specializations": [
+            {
+              "specialization": {
+                "id": 50,
+                "name": "Beast Mastery"
+              },
+              "specialization_name": "Beast Mastery",
+              "spent_points": 5
+            },
+            {
+              "specialization": {
+                "id": 163,
+                "name": "Marksmanship"
+              },
+              "specialization_name": "Marksmanship",
+              "spent_points": 41
+            },
+            {
+              "specialization": {
+                "id": 51,
+                "name": "Survival"
+              },
+              "specialization_name": "Survival",
+              "spent_points": 5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "classId": 11,
+      "specialization_groups": [
+        {
+          "is_active": true,
+          "specializations": [
+            {
+              "specialization": {
+                "id": 574,
+                "name": "Balance"
+              },
+              "specialization_name": "Balance",
+              "spent_points": 36
+            },
+            {
+              "specialization": {
+                "id": 573,
+                "name": "Restoration"
+              },
+              "specialization_name": "Restoration",
+              "spent_points": 15
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "classId": 5,
+      "specialization_groups": [
+        {
+          "is_active": true,
+          "specializations": [
+            {
+              "specialization": {
+                "id": 613,
+                "name": "Discipline"
+              },
+              "specialization_name": "Discipline",
+              "spent_points": 13
+            },
+            {
+              "specialization": {
+                "id": 56,
+                "name": "Holy"
+              },
+              "specialization_name": "Holy",
+              "spent_points": 3
+            },
+            {
+              "specialization": {
+                "id": 78,
+                "name": "Shadow Magic"
+              },
+              "specialization_name": "Shadow Magic",
+              "spent_points": 35
+            }
+          ]
+        },
+        {
+          "is_active": false,
+          "specializations": [
+            {
+              "specialization": {
+                "id": 613,
+                "name": "Discipline"
+              },
+              "specialization_name": "Discipline",
+              "spent_points": 17
+            },
+            {
+              "specialization": {
+                "id": 56,
+                "name": "Holy"
+              },
+              "specialization_name": "Holy",
+              "spent_points": 34
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "classId": 2,
+      "specialization_groups": [
+        {
+          "is_active": true,
+          "specializations": [
+            {
+              "specialization": {
+                "id": 594,
+                "name": "Holy"
+              },
+              "specialization_name": "Holy",
+              "spent_points": 12
+            },
+            {
+              "specialization": {
+                "id": 267,
+                "name": "Protection"
+              },
+              "specialization_name": "Protection",
+              "spent_points": 8
+            },
+            {
+              "specialization": {
+                "id": 184,
+                "name": "Retribution"
+              },
+              "specialization_name": "Retribution",
+              "spent_points": 31
+            }
+          ]
+        },
+        {
+          "is_active": false,
+          "specializations": [
+            {
+              "specialization": {
+                "id": 267,
+                "name": "Protection"
+              },
+              "specialization_name": "Protection",
+              "spent_points": 35
+            },
+            {
+              "specialization": {
+                "id": 184,
+                "name": "Retribution"
+              },
+              "specialization_name": "Retribution",
+              "spent_points": 16
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "classId": 11,
+      "specialization_groups": [
+        {
+          "is_active": false,
+          "specializations": [
+            {
+              "specialization": {
+                "id": 574,
+                "name": "Balance"
+              },
+              "specialization_name": "Balance",
+              "spent_points": 7
+            },
+            {
+              "specialization": {
+                "id": 134,
+                "name": "Feral Combat"
+              },
+              "specialization_name": "Feral Combat",
+              "spent_points": 34
+            },
+            {
+              "specialization": {
+                "id": 573,
+                "name": "Restoration"
+              },
+              "specialization_name": "Restoration",
+              "spent_points": 10
+            }
+          ]
+        },
+        {
+          "is_active": true,
+          "specializations": [
+            {
+              "specialization": {
+                "id": 574,
+                "name": "Balance"
+              },
+              "specialization_name": "Balance",
+              "spent_points": 11
+            },
+            {
+              "specialization": {
+                "id": 573,
+                "name": "Restoration"
+              },
+              "specialization_name": "Restoration",
+              "spent_points": 40
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

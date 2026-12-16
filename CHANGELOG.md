@@ -2,6 +2,13 @@
 
 All notable changes to **WoW Forever Raid Manager** are documented in this file.
 
+## [Unreleased] — Phase 6A (Slice 0b): Live 9-Class Armory Fixtures & Blizzard Guild Roster Sync Engine
+
+### Added
+- Validated and incorporated anonymized live WoW Forever EU 9-class / 27-specialization Armory samples (`tests/fixtures/armory/forever-eu-armory-samples.json`) + unit tests (`tests/unit/forever-armory-samples.test.ts`) verifying active/alternative parsing (including out-of-order `is_active` and single-group characters) and explicit Tank/DPS flagging for Druid `Feral Combat` (`134`).
+- Extended server-only `ArmoryProvider` (`lib/armory/provider.ts`) with verified WoW Forever guild endpoints (`/data/wow/guild/{guild-slug}` and `/data/wow/guild/{guild-slug}/roster` on `profile-forever-{region}`), `parseGuildSlug`, and `fetchVerifiedGuildSnapshot` with malformed/empty/truncated-roster protection (`incomplete_roster`) and dynamic rank distribution counts (zero hardcoded rank names/counts, zero per-character specialization fetches, zero equipment/ilvl).
+- Added pure deterministic guild roster diff engine (`lib/armory/guild-sync-diff.ts`) matching by stable Blizzard `externalId` (rename-safe) and flagging `requiresConfirmation` when upcoming raid signups, approved slots, or reservations are affected, backed by 306-character fixture unit tests (`tests/unit/forever-guild-sync.test.ts`).
+
 ## [Unreleased] — Phase 6A (Slice 0): Verified Forever Class/Spec Catalog & Icons
 
 ### Added

@@ -4,6 +4,8 @@ import {
   type RawSpecializationsPayload,
   type SpecializationAnalysis,
 } from "@/lib/armory/spec-detection";
+import type { SyncedGuildMemberRecord } from "@/lib/armory/guild-sync-diff";
+import { getForeverClassById } from "@/lib/wow/forever-catalog";
 
 export type ArmoryRegion = "eu" | "us" | "kr" | "tw";
 
@@ -14,7 +16,56 @@ export type ArmoryErrorCode =
   | "not_found_or_private"
   | "rate_limited"
   | "upstream_error"
-  | "invalid_payload";
+  | "invalid_payload"
+  | "incomplete_roster";
+
+export interface NormalizedBlizzardGuild {
+  externalId: string;
+  region: ArmoryRegion;
+  slug: string;
+  name: string;
+  faction: string | null;
+  reportedMemberCount: number | null;
+}
+
+export interface VerifiedBlizzardGuildRosterSnapshot {
+  guild: NormalizedBlizzardGuild;
+  members: SyncedGuildMemberRecord[];
+  rankCounts: Record<number, number>;
+  fetchedAt: string;
+}
+
+const GUILD_SLUG_REGEX = /^[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)*$/u;
+
+export function parseGuildSlug(
+  rawInput: string,
+): { ok: true; slug: string } | { ok: false; error: string } {
+  const trimmed = rawInput.trim().toLowerCase();
+  if (
+    !trimmed ||
+    trimmed.includes("://") ||
+    trimmed.includes("/") ||
+    trimmed.includes("\\") ||
+    trimmed.includes("?") ||
+    trimmed.includes("#") ||
+    trimmed.includes("..")
+  ) {
+    return {
+      ok: false,
+      error: "Enter a WoW Forever guild name or slug, not a URL or path.",
+    };
+  }
+
+  const normalized = trimmed.replace(/\s+/g, "-");
+  if (normalized.length < 2 || normalized.length > 80 || !GUILD_SLUG_REGEX.test(normalized)) {
+    return {
+      ok: false,
+      error: "Guild slug must be 2–80 letters, digits, or single hyphens.",
+    };
+  }
+
+  return { ok: true, slug: normalized };
+}
 
 export type ArmoryResult<T> =
   | { ok: true; data: T }
@@ -404,10 +455,279 @@ export function createArmoryProvider(options: ArmoryProviderOptions = {}) {
     };
   }
 
+  async function lookupGuild(params: {
+    region: ArmoryRegion;
+    guildSlug: string;
+  }): Promise<ArmoryResult<NormalizedBlizzardGuild>> {
+    const parsed = parseGuildSlug(params.guildSlug);
+    if (!parsed.ok) {
+      return {
+        ok: false,
+        code: "invalid_identifier",
+        message: parsed.error,
+      };
+    }
+
+    const host = REGION_HOSTS[params.region];
+    const namespace = `profile-forever-${params.region}`;
+    const url = `${host}/data/wow/guild/${encodeURIComponent(parsed.slug)}?namespace=${namespace}&locale=en_GB`;
+
+    const res = await authorizedGet(url);
+    if (!res.ok) {
+      return res;
+    }
+
+    if (!res.data || typeof res.data !== "object") {
+      return {
+        ok: false,
+        code: "invalid_payload",
+        message: "Blizzard guild endpoint returned an invalid payload.",
+      };
+    }
+
+    const record = res.data as Record<string, unknown>;
+    const rawId = record.id;
+    const externalId =
+      typeof rawId === "number" || typeof rawId === "string"
+        ? String(rawId).trim()
+        : "";
+    const name = readNamedField(record.name);
+
+    if (!externalId || !name) {
+      return {
+        ok: false,
+        code: "invalid_payload",
+        message: "Blizzard guild response is missing required id or name.",
+      };
+    }
+
+    const reportedMemberCount =
+      typeof record.member_count === "number" &&
+      Number.isFinite(record.member_count) &&
+      record.member_count >= 0
+        ? Math.floor(record.member_count)
+        : null;
+
+    return {
+      ok: true,
+      data: {
+        externalId,
+        region: params.region,
+        slug: parsed.slug,
+        name,
+        faction: readNamedField(record.faction),
+        reportedMemberCount,
+      },
+    };
+  }
+
+  async function lookupGuildRoster(params: {
+    region: ArmoryRegion;
+    guildSlug: string;
+    expectedMemberCount?: number | null;
+  }): Promise<
+    ArmoryResult<{
+      members: SyncedGuildMemberRecord[];
+      rankCounts: Record<number, number>;
+    }>
+  > {
+    const parsed = parseGuildSlug(params.guildSlug);
+    if (!parsed.ok) {
+      return {
+        ok: false,
+        code: "invalid_identifier",
+        message: parsed.error,
+      };
+    }
+
+    const host = REGION_HOSTS[params.region];
+    const namespace = `profile-forever-${params.region}`;
+    const url = `${host}/data/wow/guild/${encodeURIComponent(parsed.slug)}/roster?namespace=${namespace}&locale=en_GB`;
+
+    const res = await authorizedGet(url);
+    if (!res.ok) {
+      return res;
+    }
+
+    if (!res.data || typeof res.data !== "object") {
+      return {
+        ok: false,
+        code: "invalid_payload",
+        message: "Blizzard guild roster endpoint returned an invalid payload.",
+      };
+    }
+
+    const record = res.data as Record<string, unknown>;
+    if (!Array.isArray(record.members)) {
+      return {
+        ok: false,
+        code: "invalid_payload",
+        message: "Blizzard guild roster response is missing the members array.",
+      };
+    }
+
+    const rawMembers = record.members as unknown[];
+    if (
+      typeof params.expectedMemberCount === "number" &&
+      params.expectedMemberCount > 0 &&
+      rawMembers.length === 0
+    ) {
+      return {
+        ok: false,
+        code: "incomplete_roster",
+        message: `Blizzard reported ${params.expectedMemberCount} guild members, but the roster response was empty. Existing guild data was preserved.`,
+      };
+    }
+
+    const members: SyncedGuildMemberRecord[] = [];
+    const seenExternalIds = new Set<string>();
+    const rankCounts: Record<number, number> = {};
+
+    for (const rawEntry of rawMembers) {
+      if (!rawEntry || typeof rawEntry !== "object") {
+        return {
+          ok: false,
+          code: "invalid_payload",
+          message: "Blizzard guild roster contained a malformed member entry.",
+        };
+      }
+      const entry = rawEntry as Record<string, unknown>;
+      const rank =
+        typeof entry.rank === "number" &&
+        Number.isInteger(entry.rank) &&
+        entry.rank >= 0
+          ? entry.rank
+          : null;
+      const charObj =
+        entry.character && typeof entry.character === "object"
+          ? (entry.character as Record<string, unknown>)
+          : null;
+
+      if (rank === null || !charObj) {
+        return {
+          ok: false,
+          code: "invalid_payload",
+          message:
+            "Blizzard guild roster member is missing numeric rank or character details.",
+        };
+      }
+
+      const rawCharId = charObj.id;
+      const externalId =
+        typeof rawCharId === "number" || typeof rawCharId === "string"
+          ? String(rawCharId).trim()
+          : "";
+      const name = readNamedField(charObj.name);
+      const surname = readNamedField(charObj.surname) ?? "";
+      const slugRaw =
+        typeof charObj.slug === "string" && charObj.slug.trim().length > 0
+          ? charObj.slug.trim().toLowerCase()
+          : name && surname
+            ? `${name.toLowerCase()}-${surname.toLowerCase()}`
+            : "";
+
+      const classObj =
+        charObj.playable_class && typeof charObj.playable_class === "object"
+          ? (charObj.playable_class as Record<string, unknown>)
+          : null;
+      const classId =
+        typeof classObj?.id === "number" && Number.isInteger(classObj.id)
+          ? classObj.id
+          : null;
+      const className =
+        getForeverClassById(classId)?.name ??
+        readNamedField(charObj.playable_class) ??
+        "Unknown";
+
+      if (!externalId || !name || !slugRaw) {
+        return {
+          ok: false,
+          code: "invalid_payload",
+          message:
+            "Blizzard guild roster member is missing required character id, name, or slug.",
+        };
+      }
+
+      if (seenExternalIds.has(externalId)) {
+        continue;
+      }
+      seenExternalIds.add(externalId);
+
+      const level =
+        typeof charObj.level === "number" && Number.isFinite(charObj.level)
+          ? Math.floor(charObj.level)
+          : null;
+
+      members.push({
+        externalId,
+        characterSlug: slugRaw,
+        name,
+        surname,
+        level,
+        classId,
+        className,
+        raceName: readNamedField(charObj.playable_race),
+        faction: readNamedField(charObj.faction),
+        rank,
+      });
+      rankCounts[rank] = (rankCounts[rank] ?? 0) + 1;
+    }
+
+    // Safety check: detect truncated/incomplete roster vs Blizzard's reported member_count
+    if (
+      typeof params.expectedMemberCount === "number" &&
+      params.expectedMemberCount >= 5 &&
+      members.length < Math.floor(params.expectedMemberCount * 0.9)
+    ) {
+      return {
+        ok: false,
+        code: "incomplete_roster",
+        message: `Incomplete guild roster detected (${members.length} returned vs ${params.expectedMemberCount} reported by Blizzard). Existing guild data was preserved.`,
+      };
+    }
+
+    return {
+      ok: true,
+      data: { members, rankCounts },
+    };
+  }
+
+  async function fetchVerifiedGuildSnapshot(params: {
+    region: ArmoryRegion;
+    guildSlug: string;
+  }): Promise<ArmoryResult<VerifiedBlizzardGuildRosterSnapshot>> {
+    const guildRes = await lookupGuild(params);
+    if (!guildRes.ok) {
+      return guildRes;
+    }
+
+    const rosterRes = await lookupGuildRoster({
+      region: params.region,
+      guildSlug: guildRes.data.slug,
+      expectedMemberCount: guildRes.data.reportedMemberCount,
+    });
+    if (!rosterRes.ok) {
+      return rosterRes;
+    }
+
+    return {
+      ok: true,
+      data: {
+        guild: guildRes.data,
+        members: rosterRes.data.members,
+        rankCounts: rosterRes.data.rankCounts,
+        fetchedAt: new Date().toISOString(),
+      },
+    };
+  }
+
   return {
     lookupCharacter,
     getSpecializations,
     refreshCharacter,
+    lookupGuild,
+    lookupGuildRoster,
+    fetchVerifiedGuildSnapshot,
   };
 }
 
