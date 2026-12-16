@@ -1,14 +1,24 @@
+import { ConsumeTemplatesCard } from "@/features/consumes/consume-templates-card";
+import { loadGuildConsumeTemplates } from "@/features/consumes/queries";
+import { DiscordSettingsCard } from "@/features/discord/discord-settings-card";
+import { loadGuildDiscordSettings } from "@/features/discord/queries";
 import {
   SettingsWorkspace,
   type AuditItem,
   type TransferCandidate,
 } from "@/features/guilds/settings-workspace";
 import {
+  canManageConsumesAndReminders,
   canTransferOwnership,
   canViewAuditLog,
   type GuildRole,
 } from "@/lib/auth/permissions";
 import { requireGuildContext } from "@/lib/auth/session";
+import { buildDiscordBotInstallUrl } from "@/lib/discord/permissions";
+import {
+  getDiscordApplicationId,
+  isDiscordBotConfigured,
+} from "@/lib/discord/rest";
 
 export const metadata = {
   title: "Settings",
@@ -81,12 +91,41 @@ export default async function GuildSettingsPage({
     });
   }
 
+  const isStaff = canManageConsumesAndReminders(role);
+  const [discordSettings, consumeTemplatesRes] = isStaff
+    ? await Promise.all([
+        loadGuildDiscordSettings(supabase, guild.id),
+        loadGuildConsumeTemplates(supabase, guild.id),
+      ])
+    : [null, null];
+
+  const appId = getDiscordApplicationId();
+  const botInstallUrl = appId ? buildDiscordBotInstallUrl(appId) : null;
+
   return (
-    <SettingsWorkspace
-      guild={guild}
-      currentUserRole={role}
-      transferCandidates={transferCandidates}
-      auditLogs={auditLogs}
-    />
+    <div className="space-y-6">
+      <SettingsWorkspace
+        guild={guild}
+        currentUserRole={role}
+        transferCandidates={transferCandidates}
+        auditLogs={auditLogs}
+      />
+
+      {isStaff && discordSettings ? (
+        <DiscordSettingsCard
+          guildId={guild.id}
+          botInstallUrl={botInstallUrl}
+          botConfigured={isDiscordBotConfigured()}
+          settings={discordSettings}
+        />
+      ) : null}
+
+      {isStaff && consumeTemplatesRes ? (
+        <ConsumeTemplatesCard
+          guildId={guild.id}
+          templates={consumeTemplatesRes.templates}
+        />
+      ) : null}
+    </div>
   );
 }

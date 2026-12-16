@@ -84,8 +84,8 @@ export default async function GuildOverviewPage({
               steps={[
                 { label: "Guild & RBAC", state: "complete" },
                 { label: "Armory Sync", state: "complete" },
-                { label: "Raid Draft", state: "current" },
-                { label: "Reminders", state: "upcoming" },
+                { label: "Raid Draft", state: "complete" },
+                { label: "Discord & Consumes", state: "current" },
               ]}
             />
           </CardContent>

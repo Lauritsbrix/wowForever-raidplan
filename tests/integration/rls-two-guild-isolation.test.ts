@@ -38,6 +38,13 @@ describe.skipIf(!hasSupabaseIntegrationEnv)(
         "raid_signups",
         "raid_roster_versions",
         "raid_slots",
+        "consume_templates",
+        "consume_template_items",
+        "raid_consume_rules",
+        "raid_consume_checks",
+        "discord_integrations",
+        "guild_reminder_templates",
+        "discord_interaction_receipts",
       ]) {
         const res = await anonClient.from(table).select("*").limit(1);
         expect(res.error).not.toBeNull();

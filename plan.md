@@ -85,18 +85,25 @@ Vis grupper med fem pladser (foreslået gruppestørrelse): 10 spillere = 2 grupp
 
 Class vises med ikon/farve ved navn samt tekst til accessibility. Assigned spec markeres separat med en lille indikator, uden at ændre characterens main spec. Row actions: swap, flyt, lock. Eksempel: 10 spillere = 2 grupper, 20 = 4, 40 = 8. Brug responsivt grid af tabeller, ingen horisontal scroll på normale mobilbredder; kompakt mobilvisning med alle tre felter.
 
-## 8. Consume requirements
-Officer kan oprette reusable consume templates og raid-specifikke regler: item/navn, quantity, note, target class (alle eller specifik), target assigned role (alle eller specifik), evt. spec. Class og role kombineres med AND, flere regler med OR via separate rækker. Regler matches mod publiceret assigned role, ikke blot main spec. Samme consume i overlappende regler deduplikeres med højeste quantity som foreslået standard. Preview pr. raider før publish. Vis listen på raid-siden; ingen automatisk antagelse om inventory. Eksempel: alle → 5 Health Potions; Mage DPS → 10 Mana Potions (kun illustrative data, ikke validerede spilkrav).
+## 8. Consume requirements (opdateret i Phase 4)
+Officer kan oprette reusable, navngivne consume templates pr. guild og raid-specifikke regler med fritekst item-navn, quantity og valgfri note (ingen ekstern item-database). Regler målrettes mod character class (alle eller specifik) og assigned raid role (alle eller specifik, inkl. off-spec). Class og role kombineres med AND, flere regler med OR via separate rækker. Samme consume i overlappende regler deduplikeres med højeste quantity.
 
-## 9. Discord app og reminders
+- Foreløbige personlige checklists vises allerede efter signup (baseret på characterens main spec-rolle før publicering og publiceret assigned role efter publicering).
+- Ingen consume checklist før en rolle er kendt (`role = null` → ingen gældende krav / grå indikator).
+- Officer preview før publish og personlige checklists på website samt i Discord via `/consumes` (altid privat/ephemeral).
+- Officer-vendte readiness-indikatorer (kun informativt — blokerer aldrig signup, draft eller publish): Grøn (alle krav tjekket), Gul (delvist tjekket), Rød (intet tjekket), Grå (ingen gældende krav).
+- Officers kan redigere krav efter publicering uden automatisk reset af eksisterende checks (nye items starter utjekkede; eksisterende checks bevares også ved genpublicering af roster).
+
+## 9. Discord app, announcements, /consumes og manuelle reminders (opdateret i Phase 4)
 Discord Developer Portal: https://discord.com/developers/applications
-- Opret Discord application, OAuth2 credentials og bot. Supabase Discord provider bruges til login; bot-installation er et separat flow. Login kræver ikke bot-installation. Brug kun nødvendige OAuth scopes og bot permissions (View Channel, Send Messages, evt. Embed Links).
-- Guild owner/admin med passende Discord-serverrettigheder installerer bot og forbinder en kanal. Kontrollér server/kanal server-side; app-guild og Discord-server er forskellige ID'er.
-- Personlige reminders via bot REST DM til raiders på publiceret roster. Konfigurer fx 60 min før raid (default, redigerbart). DM indeholder raid, lokal tid via Discord timestamp, character, assigned role/group, personlig consume-liste og link til raid.
-- DM kan fejle pga. privacy/server-relation. Registrér leveringsstatus, vis fejl til officer og tilbyd test-DM. Valgfri godkendt fallback til guild-kanal med generel reminder og link, ikke offentliggørelse af personlige lister uden aftale.
-- Vercel serverless er ikke en permanent Discord gateway-proces. MVP bruger REST og en scheduled dispatcher. Ingen gateway nødvendig. Slash commands er senere scope.
-- Gem UTC timestamps og IANA timezone; håndtér DST. Outbox med due_at, status, attempts, lease, dedupe key og revision. Cron endpoint autentificeres med CRON_SECRET. Claim jobs atomisk, respekter Discord 429 retry_after, bounded retries og log failures. Kontroller aktuel raid revision før afsendelse. Ekstern afsendelse er ikke garanteret exactly-once ved netværksfejl; minimer dubletter og dokumentér risiko.
-- Vercel Cron-planens aktuelle frekvens og begrænsninger skal verificeres. Krav: reminder normalt inden for 5 min af due_at. Hvis valgt Vercel-plan ikke understøtter dette, brug Supabase Cron/pg_cron til autentificeret dispatcher eller godkend anden plan. Ingen løfte om præcis levering ved gratis plan.
+- Eksisterende Dev Discord application (`WoW Forever Raid Manager`). Bot installeres på hver guilds egen Discord-server med strict 1:1 mapping (`UNIQUE (discord_server_id)`). Server management permissions (`MANAGE_GUILD`/`ADMINISTRATOR`/owner) verificeres server-side via Bot REST API før linkning. Konfigurér én raid-kanal og én valgfri role mention (slået fra som standard).
+- **HTTP Interactions (`/api/discord/interactions`):** Signaturverificering med `discord-interactions` (`DISCORD_PUBLIC_KEY`). Brug en dedikeret begrænset PostgreSQL-rolle (`discord_bot_runtime` via `DISCORD_DATABASE_URL`) som KUN har `EXECUTE` på godkendte `discord_*` RPC'er og ingen tabel-rettigheder — ingen `service_role`-fallback.
+- **Raid Announcements & Signup:** Officers poster manuelt raid-announcement med raidnavn, Discord-timestamp fra `start_at`, website-link og `Going`/`Tentative`/`Declined`-knapper (ingen automatiske opdateringer af deltagertal eller ekstra offentlige beskeder). Interaktioner er private (ephemeral), kræver linket Discord-konto + aktivt guild-medlemskab + godkendt character (med character-valg ved flere godkendte, main spec default, valgfri off-spec og registreringslink ved manglende godkendt character). Manuel publicering af roster til Discord opdaterer eksisterende roster-besked for raidet, hvis den allerede findes.
+- **Manuelle Reminders (INGEN cron, INGEN automatiske reminders, INGEN cooldown):** Præcis to redigerbare templates pr. guild:
+  1. **Signup reminder:** Privat DM kun til aktive medlemmer med mindst én godkendt character, der endnu ikke har svaret på raidet. Leveringsfejl rapporteres privat til officer; aldrig automatisk fallback til offentlig kanal. Bulk-DM behandles med deferred ephemeral response + `after()`.
+  2. **Raid reminder:** Postes i den konfigurerede raid-kanal med valgfri mention af guildens ene konfigurerede rolle (slået fra som standard). `@everyone`, `@here` og uautoriserede mentions blokeres altid.
+  Begge templates understøtter `{raid_name}`, `{raid_time}`, `{pull_time}` (udledt af `start_at`) og `{raid_link}`, redigering før afsendelse (både på website og via `/remind` i Discord med privat preview + Send/Edit-knapper) samt duplikatbeskyttelse pr. `interaction_id`.
+- **`/consumes` i Discord:** Privat ephemeral checklist med raid-valg ved flere relevante raids, interaktive tjek-knapper synkroniseret med websitet og link til raid-siden. Aldrig offentlig.
 
 ## 10. Database og sikkerhed
 SQL migrations i supabase/migrations, UUID PK hvor relevant, Discord IDs som text (ikke JS number). Alle guild-data isoleres via guild_id og RLS. Foreslåede tabeller:
@@ -115,10 +122,10 @@ SQL migrations i supabase/migrations, UUID PK hvor relevant, Discord IDs som tex
 | raid_signups | raid_id, user_id, character_id, status, allow_offspec, signed_at |
 | raid_roster_versions | raid_id, revision, state, created_by, published_at |
 | raid_slots | version_id, slot_index, character_id, user_id, assigned_spec, assigned_role, locked, snapshot_json |
-| consume_templates / consume_rules | guild_id, template_id/raid_id, item, quantity, class, role, spec, note |
-| discord_integrations | guild_id, discord_server_id, channel_id, enabled |
-| reminder_settings | guild_id/raid_id, offset_minutes, enabled |
-| notification_jobs | raid_id, revision, recipient_id, due_at, status, dedupe_key, attempts, lease_until, last_error |
+| consume_templates / consume_template_items / raid_consume_rules / raid_consume_checks | guild_id, template/raid_id, item_name, quantity, target_class, target_role, note, user checklist state |
+| discord_integrations | guild_id unique, discord_server_id unique (1:1), channel_id, mention_role_id, linked_by |
+| guild_reminder_templates | guild_id, template_type (signup_reminder / raid_reminder), body_template |
+| discord_interaction_receipts | interaction_id pk, guild_id, actor_discord_id, action_type, created_at (duplikatbeskyttelse) |
 | audit_log | guild_id, actor_id, action, entity_id, created_at |
 
 Brug foreign keys/composite constraints til at forhindre cross-guild references; unikke signup- og slot-constraints; check constraints på størrelse/quantity, herunder CHECK (size IN (10, 20, 40)) på raids og raid_templates. UI og server validerer samme tre værdier. Seed raid_types via migration; brug en composite foreign key (raid_type_id, size) til raid_types på raids og raid_templates, så en gyldig størrelse ikke kan knyttes til en forkert raidtype. Kataloget er read-only for guild-medlemmer. Indekser guild_id, raid start, membership og pending jobs. Owner invariant og privilegerede mutationer håndteres i transaktioner/RPC med eksplicit authorization. RLS på alle eksponerede tabeller; test både read og write med to guilds. Ingen selvpromovering, ingen adgang til andre guilds via ændrede URL'er. Service-role key kun server-side; almindelige requests bruger brugerens session og RLS. Secrets må aldrig logges. Valider inputs, rate-limit invite/import, beskyt OAuth callback og cron. Audit log uden tokens. Sletning og retention skal dokumenteres, inkl. GDPR og Blizzard API-vilkår.
@@ -174,9 +181,9 @@ Miljøvariabler (navne foreslået): NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABA
 - [x] Pure deterministisk draft engine (uden weights og uden ilvl, isoleret spec-to-role resolver), groups (5 pr. gruppe, `Name | Main spec | Off spec`), bench, swap, locks, undo, revision og publish.
 - [x] Gate: live verificering på Dev Supabase + Vercel (commit `6ca10ae`) bestået uden blokerende fejl (`REVISION_CONFLICT`, publiceret revision `#7`, RLS/grants, katalog-validering). Udskudt: multi-player swaps, fuld roster-test og resterende Forever class/spec-mappings.
 ### Fase 4 — consumes og Discord (Gemini + ChatGPT)
-- [ ] Consume editor, preview og personalized matching.
-- [ ] Bot installation, channel verification, test DM, notification outbox og cron.
-- [ ] Gate: rigtig test-DM, retry/429, cancel/reschedule, timezone/DST, privacy failure.
+- [x] Consume templates, raid rules, preview, personlige checklists og readiness-indikatorer (Grøn/Gul/Rød/Grå).
+- [x] Bot-linkning med server-side permission check (1:1), announcements + Discord signup, manuel roster-publicering (update existing), manuelle Signup/Raid reminders (`/remind` + website, ingen cron) og `/consumes`.
+- [ ] Gate: migration `202612160001_phase4_consumes_and_discord.sql` + `discord_bot_runtime`-password/`DISCORD_DATABASE_URL`, Discord Interactions endpoint verificeret, slash commands registreret, test-DM/leveringsfejl, `/consumes` synk og duplikatbeskyttelse.
 ### Fase 5 — release (alle)
 - [ ] Preview deployment, responsive/accessibility polish, security tests og real guild pilot.
 - [ ] Production Supabase migrations, Vercel env vars, production redirect URLs og cron smoke test.

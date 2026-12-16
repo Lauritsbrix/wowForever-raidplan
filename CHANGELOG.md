@@ -2,6 +2,18 @@
 
 All notable changes to **WoW Forever Raid Manager** are documented in this file.
 
+## [Unreleased] — Phase 4: Consumes & Discord Integration
+
+### Added
+- Phase 4 SQL migration (`supabase/migrations/202612160001_phase4_consumes_and_discord.sql`):
+  - Consume tables (`consume_templates`, `consume_template_items`, `raid_consume_rules`, `raid_consume_checks`) with forced RLS (raiders see only their own checks; staff see readiness) and preservation across rule edits and roster republication (`6b-C`, `6c-C`).
+  - Discord 1:1 server integration (`discord_integrations` with `UNIQUE (guild_id)` and `UNIQUE (discord_server_id)`), exactly two editable reminder templates per guild (`guild_reminder_templates`), raid Discord message ID tracking for in-place roster updates (`9B`), and atomic duplicate interaction prevention (`discord_interaction_receipts`).
+  - Dedicated restricted PostgreSQL role `discord_bot_runtime` (`NOINHERIT`, zero table privileges, `EXECUTE` strictly on 9 approved `public.discord_*` RPCs — zero `service_role` fallback).
+- Pure consume engine (`lib/consumes/engine.ts`): class AND role matching (including off-spec), highest-quantity deduplication, unknown-role exclusion (`6d-B` → Grey), and informational Green/Yellow/Red/Grey readiness indicators.
+- Discord HTTP Interactions runtime (`app/api/discord/interactions/route.ts`, `lib/discord/*`) using `discord-interactions` Ed25519 signature verification (`10B`), synchronous fast interactions + deferred `after()` bulk DM fan-out (`3B`), `/consumes` private interactive checklists, `/remind` private preview with Send/Edit/Role-Mention controls (`8B`), announcement Going/Tentative/Declined signup buttons (single & multi-character + off-spec toggle + registration link), and `@everyone`/`@here`/unauthorized mention blocking.
+- Website UI: Consume templates & Discord server/channel/role/reminder template configuration on `/g/[slug]/settings`; Personal consume checklist, officer consume rules editor + readiness preview, and manual Discord Actions (Post Announcement, Update/Post Roster, Signup DMs, Raid Channel Reminder) on `/g/[slug]/raids/[id]`.
+- Slash command registration helper (`scripts/register-discord-commands.mjs`) and comprehensive Phase 4 TDD unit & security contract tests.
+
 ## [0.3.0] — 2026-12-15 — Phase 3: Raids & Deterministic Drafting (Live Verified)
 
 ### Added

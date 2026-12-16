@@ -27,6 +27,12 @@ Multi-guild raid planning, character synchronization, deterministic raid draftin
    - `supabase/migrations/202612150003_phase1_permissions.sql`
    - `supabase/migrations/202612150004_phase2_characters.sql`
    - `supabase/migrations/202612150005_phase3_raids.sql`
+   - `supabase/migrations/202612160001_phase4_consumes_and_discord.sql`
+
+4. For Phase 4 Discord HTTP Interactions, set a password on the restricted `discord_bot_runtime` PostgreSQL role (never committed) and configure `DISCORD_DATABASE_URL` + register slash commands:
+   ```bash
+   DISCORD_APPLICATION_ID=... DISCORD_BOT_TOKEN=... node scripts/register-discord-commands.mjs
+   ```
 
 4. Start the local dev server:
    ```bash

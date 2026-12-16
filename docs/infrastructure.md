@@ -22,10 +22,26 @@ Portal: `https://discord.com/developers/applications`
 1. Create a Dev application (e.g., `WoW Forever Raid Manager (Dev)`).
 2. Under **OAuth2 -> Redirects**, add `https://<dev-supabase-ref>.supabase.co/auth/v1/callback`.
 3. Copy OAuth2 `Client ID` and `Client Secret` into Supabase Auth -> Discord.
-4. *(Phase 4)* Create the Bot user, store `DISCORD_BOT_TOKEN` and `DISCORD_APPLICATION_ID` in server-only env vars.
-   - Least-privilege bot permission integer: **`19456`** (`View Channel` 1024 + `Send Messages` 2048 + `Embed Links` 16384).
-   - No Privileged Gateway Intents required.
-   - Prepare a test Discord server with two test accounts (DMs enabled vs. DMs disabled).
+4. **Phase 4 Bot & HTTP Interactions Setup:**
+   - Under **General Information**, copy **Application ID** (`DISCORD_APPLICATION_ID`) and **Public Key** (`DISCORD_PUBLIC_KEY`).
+   - Under **General Information -> Interactions Endpoint URL**, set:
+     `https://project-7bj55.vercel.app/api/discord/interactions`
+     *(Discord sends a signed `PING` immediately — verify `DISCORD_PUBLIC_KEY` is configured in Vercel first.)*
+   - Under **Bot**, store `DISCORD_BOT_TOKEN` in server-only env vars. No Privileged Gateway Intents are required.
+   - Least-privilege Bot Installation URL:
+     `https://discord.com/oauth2/authorize?client_id=<DISCORD_APPLICATION_ID>&permissions=19456&scope=bot%20applications.commands`
+     *(Permissions `19456` = View Channel `1024` + Send Messages `2048` + Embed Links `16384`.)*
+   - Register slash commands (`/consumes` and `/remind`):
+     ```bash
+     DISCORD_APPLICATION_ID=... DISCORD_BOT_TOKEN=... node scripts/register-discord-commands.mjs
+     ```
+5. **Restricted Discord Database Role (`discord_bot_runtime`, Decision 2B — NO `service_role`):**
+   - After applying `supabase/migrations/202612160001_phase4_consumes_and_discord.sql`, assign a strong random password to `discord_bot_runtime` directly in Supabase SQL Editor (never commit the password):
+     ```sql
+     ALTER ROLE discord_bot_runtime WITH LOGIN PASSWORD '<STRONG_RANDOM_PASSWORD>';
+     ```
+   - Set server-only `DISCORD_DATABASE_URL` in Vercel using Supabase's Transaction Pooler (port `6543`):
+     `postgresql://discord_bot_runtime.<project-ref>:<STRONG_RANDOM_PASSWORD>@aws-0-eu-central-1.pooler.supabase.com:6543/postgres?sslmode=require`
 
 ## 3. Blizzard Battle.net API (Verified for Phase 2)
 
@@ -42,6 +58,4 @@ Portal: `https://develop.battle.net/access/clients`
 
 1. Connect `https://github.com/Lauritsbrix/wowForever-raidplan` with Framework Preset `Next.js` and Package Manager `pnpm`.
 2. Separate Preview/Dev environment variables from Production environment variables.
-3. **Cron Decision (before Phase 4):**
-   - **Vercel Hobby** only supports once-per-day cron with +/-59 min jitter (cannot meet the 5-minute reminder SLA).
-   - Use **Vercel Pro** (every 1-5 min cron) **or** **Vercel Hobby + Supabase `pg_cron` + `pg_net`** calling `/api/cron/reminders` with `Authorization: Bearer <CRON_SECRET>`.
+3. **No Cron / No Paid Tier Required:** All reminders and Discord actions in Phase 4 are manually triggered via Website or `/remind` (HTTP Interactions compatible with Vercel Hobby).
