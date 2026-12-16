@@ -33,6 +33,39 @@ export const runtime = "nodejs";
 export const maxDuration = 60;
 
 const EPHEMERAL_FLAG = 64;
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function isUuid(value: string | undefined | null): value is string {
+  return typeof value === "string" && UUID_RE.test(value);
+}
+
+function buildOffspecToggleComponents(input: {
+  raidId: string;
+  characterId: string;
+  status: "going" | "tentative" | "declined";
+  offSpec: string | null | undefined;
+  allowOffspec: boolean;
+}): Record<string, unknown>[] {
+  if (!input.offSpec || input.status === "declined") {
+    return [];
+  }
+  const suffix = input.allowOffspec ? ": ON" : ": OFF";
+  const label = `Allow Off-Spec (${input.offSpec})${suffix}`.slice(0, 80);
+  return [
+    {
+      type: 1,
+      components: [
+        {
+          type: 2,
+          style: input.allowOffspec ? 3 : 2,
+          label,
+          custom_id: `raid_os:${input.raidId}:${input.characterId}:${input.status}:${input.allowOffspec ? "0" : "1"}`,
+        },
+      ],
+    },
+  ];
+}
 
 interface DiscordInteractionBody {
   id: string;
@@ -153,11 +186,17 @@ function buildPersonalConsumesResponse(
   const headerTag =
     payload.source === "published" ? "Published Role" : "Preliminary (Signup)";
 
+  const overflowNote =
+    items.length > 20
+      ? ["_Showing quick-toggle buttons for the first 20 items — use the website link for the full list._"]
+      : [];
+
   const content = [
     `${statusEmoji} **${payload.raid_name} — Personal Consumes** (${readiness.checkedCount}/${readiness.totalCount})`,
     `${payload.character_name} · ${payload.class_name} · ${effectiveRole.toUpperCase()} (${headerTag})`,
     "",
     ...lines,
+    ...overflowNote,
     "",
     `Website checklist: ${raidLink}`,
   ].join("\n");
@@ -271,13 +310,28 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid request signature" }, { status: 401 });
   }
 
-  const interaction = JSON.parse(rawBody) as DiscordInteractionBody;
+  let interaction: DiscordInteractionBody;
+  try {
+    interaction = JSON.parse(rawBody) as DiscordInteractionBody;
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON payload" }, { status: 400 });
+  }
 
   // 1. Discord PING verification
   if (interaction.type === 1) {
     return NextResponse.json({ type: 1 });
   }
 
+  try {
+    return await handleVerifiedInteraction(interaction);
+  } catch {
+    return ephemeralMessage(
+      "Something went wrong while processing your Discord interaction. Please try again or use the website.",
+    );
+  }
+}
+
+async function handleVerifiedInteraction(interaction: DiscordInteractionBody) {
   if (!isDiscordDatabaseConfigured()) {
     return ephemeralMessage(
       "Discord database runtime (`DISCORD_DATABASE_URL`) is not configured on the server yet.",
@@ -329,7 +383,10 @@ export async function POST(request: Request) {
                 options: raids.slice(0, 25).map((r) => ({
                   label: r.raid_name.slice(0, 100),
                   value: r.raid_id,
-                  description: `${r.status.toUpperCase()} · ${new Date(r.start_at).toUTCString().slice(0, 22)}`,
+                  description: `${r.status.toUpperCase()} · ${new Date(r.start_at).toUTCString().slice(0, 22)}`.slice(
+                    0,
+                    100,
+                  ),
                 })),
               },
             ],
@@ -383,6 +440,19 @@ export async function POST(request: Request) {
         });
       }
 
+      // Verify officer authorization up front before exposing the multi-raid reminder picker
+      const firstCtx = await discordGetReminderContext(
+        discordServerId,
+        actorDiscordId,
+        raids[0]!.raid_id,
+        templateType,
+      );
+      if (firstCtx.error === "forbidden") {
+        return ephemeralMessage(
+          "Only guild Officers, Admins, or the Owner can send reminders.",
+        );
+      }
+
       return ephemeralMessage(
         `Select a raid to preview your **${templateType === "signup_reminder" ? "Signup Reminder" : "Raid Reminder"}**:`,
         [
@@ -396,7 +466,10 @@ export async function POST(request: Request) {
                 options: raids.slice(0, 25).map((r) => ({
                   label: r.raid_name.slice(0, 100),
                   value: r.raid_id,
-                  description: `${r.status.toUpperCase()} · ${new Date(r.start_at).toUTCString().slice(0, 22)}`,
+                  description: `${r.status.toUpperCase()} · ${new Date(r.start_at).toUTCString().slice(0, 22)}`.slice(
+                    0,
+                    100,
+                  ),
                 })),
               },
             ],
@@ -415,7 +488,9 @@ export async function POST(request: Request) {
     // 3a. /consumes raid picker
     if (customId === "consumes_select_raid") {
       const raidId = interaction.data?.values?.[0];
-      if (!raidId) return ephemeralMessage("No raid selected.", undefined, true);
+      if (!isUuid(raidId)) {
+        return ephemeralMessage("No valid raid selected.", undefined, true);
+      }
       const ctx = await discordGetPersonalConsumesContext(
         discordServerId,
         actorDiscordId,
@@ -428,7 +503,7 @@ export async function POST(request: Request) {
     if (customId.startsWith("consume_toggle:")) {
       const [, raidId, idxRaw] = customId.split(":");
       const idx = Number(idxRaw);
-      if (!raidId || !Number.isInteger(idx) || idx < 0) {
+      if (!isUuid(raidId) || !Number.isInteger(idx) || idx < 0) {
         return ephemeralMessage("Invalid consume item.", undefined, true);
       }
 
@@ -447,6 +522,9 @@ export async function POST(request: Request) {
         actorDiscordId,
         raidId,
       );
+      if (beforeCtx.error) {
+        return buildPersonalConsumesResponse(beforeCtx, true);
+      }
       const effectiveRole =
         beforeCtx.assigned_role ??
         resolveVerifiedSpecRole(beforeCtx.class_name, beforeCtx.assigned_spec);
@@ -463,26 +541,31 @@ export async function POST(request: Request) {
         );
       }
 
-      await discordToggleConsumeCheck({
+      const isNowChecked = await discordToggleConsumeCheck({
         discordServerId,
         actorDiscordId,
         raidId,
         itemKey: targetItem.itemKey,
       });
 
-      const afterCtx = await discordGetPersonalConsumesContext(
-        discordServerId,
-        actorDiscordId,
-        raidId,
+      const nextCheckedKeys = new Set(beforeCtx.checked_keys ?? []);
+      if (isNowChecked) {
+        nextCheckedKeys.add(targetItem.itemKey);
+      } else {
+        nextCheckedKeys.delete(targetItem.itemKey);
+      }
+
+      return buildPersonalConsumesResponse(
+        { ...beforeCtx, checked_keys: Array.from(nextCheckedKeys) },
+        true,
       );
-      return buildPersonalConsumesResponse(afterCtx, true);
     }
 
     // 3c. Announcement Signup Buttons (Going / Tentative / Declined)
     if (customId.startsWith("raid_signup:")) {
       const [, raidId, status] = customId.split(":");
       if (
-        !raidId ||
+        !isUuid(raidId) ||
         (status !== "going" && status !== "tentative" && status !== "declined")
       ) {
         return ephemeralMessage("Invalid signup button.");
@@ -539,39 +622,40 @@ export async function POST(request: Request) {
         }
 
         const char = approvedChars[0]!;
+        // Preserve existing off-spec consent when re-confirming the same character; default OFF for new signups or declined
+        const preserveOffspec =
+          status !== "declined" &&
+          ctx.current_signup?.character_id === char.id &&
+          Boolean(ctx.current_signup.allow_offspec);
+
         const saved = await discordUpsertSignup({
           discordServerId,
           actorDiscordId,
           raidId,
           characterId: char.id,
           status,
-          allowOffspec: false,
+          allowOffspec: preserveOffspec,
         });
         if (!saved.ok) {
           return ephemeralMessage(saved.error ?? "Signup failed.");
         }
 
+        const effectiveOffspec =
+          typeof saved.allow_offspec === "boolean"
+            ? saved.allow_offspec
+            : preserveOffspec;
         const raidLink = `${getAppUrl()}/g/${saved.guild_slug}/raids/${raidId}`;
-        const components =
-          saved.off_spec && status !== "declined"
-            ? [
-                {
-                  type: 1,
-                  components: [
-                    {
-                      type: 2,
-                      style: 2,
-                      label: `Allow Off-Spec (${saved.off_spec}): OFF`,
-                      custom_id: `raid_os:${raidId}:${char.id}:${status}:1`,
-                    },
-                  ],
-                },
-              ]
-            : undefined;
+        const components = buildOffspecToggleComponents({
+          raidId,
+          characterId: char.id,
+          status,
+          offSpec: saved.off_spec,
+          allowOffspec: effectiveOffspec,
+        });
 
         return ephemeralMessage(
           `✅ Signed up as **${status.toUpperCase()}** for **${saved.raid_name}** on **${saved.character_name}** (${saved.main_spec}).\nView raid & consumes: ${raidLink}`,
-          components,
+          components.length > 0 ? components : undefined,
         );
       }
 
@@ -606,8 +690,8 @@ export async function POST(request: Request) {
       const [, raidId, status] = customId.split(":");
       const characterId = interaction.data?.values?.[0];
       if (
-        !raidId ||
-        !characterId ||
+        !isUuid(raidId) ||
+        !isUuid(characterId) ||
         (status !== "going" && status !== "tentative" && status !== "declined")
       ) {
         return ephemeralMessage("Invalid character selection.", undefined, true);
@@ -636,22 +720,13 @@ export async function POST(request: Request) {
       }
 
       const raidLink = `${getAppUrl()}/g/${saved.guild_slug}/raids/${raidId}`;
-      const components =
-        saved.off_spec && status !== "declined"
-          ? [
-              {
-                type: 1,
-                components: [
-                  {
-                    type: 2,
-                    style: 2,
-                    label: `Allow Off-Spec (${saved.off_spec}): OFF`,
-                    custom_id: `raid_os:${raidId}:${characterId}:${status}:1`,
-                  },
-                ],
-              },
-            ]
-          : [];
+      const components = buildOffspecToggleComponents({
+        raidId,
+        characterId,
+        status,
+        offSpec: saved.off_spec,
+        allowOffspec: false,
+      });
 
       return ephemeralMessage(
         `✅ Signed up as **${status.toUpperCase()}** for **${saved.raid_name}** on **${saved.character_name}** (${saved.main_spec}).\nView raid & consumes: ${raidLink}`,
@@ -665,11 +740,22 @@ export async function POST(request: Request) {
       const [, raidId, characterId, status, nextFlag] = customId.split(":");
       const allowOffspec = nextFlag === "1";
       if (
-        !raidId ||
-        !characterId ||
-        (status !== "going" && status !== "tentative" && status !== "declined")
+        !isUuid(raidId) ||
+        !isUuid(characterId) ||
+        (status !== "going" && status !== "tentative" && status !== "declined") ||
+        (nextFlag !== "0" && nextFlag !== "1")
       ) {
         return ephemeralMessage("Invalid off-spec toggle.", undefined, true);
+      }
+
+      const claimed = await discordClaimInteraction({
+        interactionId: interaction.id,
+        discordServerId,
+        actorDiscordId,
+        actionType: "raid.signup_offspec",
+      });
+      if (!claimed) {
+        return ephemeralMessage("Duplicate interaction ignored.", undefined, true);
       }
 
       const saved = await discordUpsertSignup({
@@ -685,23 +771,17 @@ export async function POST(request: Request) {
       }
 
       const raidLink = `${getAppUrl()}/g/${saved.guild_slug}/raids/${raidId}`;
+      const components = buildOffspecToggleComponents({
+        raidId,
+        characterId,
+        status,
+        offSpec: saved.off_spec,
+        allowOffspec,
+      });
+
       return ephemeralMessage(
         `✅ Signup updated: **${status.toUpperCase()}** for **${saved.raid_name}** on **${saved.character_name}** (Off-spec ${allowOffspec ? "accepted" : "declined"}).\nView raid & consumes: ${raidLink}`,
-        saved.off_spec
-          ? [
-              {
-                type: 1,
-                components: [
-                  {
-                    type: 2,
-                    style: allowOffspec ? 3 : 2,
-                    label: `Allow Off-Spec (${saved.off_spec}): ${allowOffspec ? "ON" : "OFF"}`,
-                    custom_id: `raid_os:${raidId}:${characterId}:${status}:${allowOffspec ? "0" : "1"}`,
-                  },
-                ],
-              },
-            ]
-          : [],
+        components,
         true,
       );
     }
@@ -712,7 +792,9 @@ export async function POST(request: Request) {
       const templateType: ReminderTemplateType =
         rawType === "raid_reminder" ? "raid_reminder" : "signup_reminder";
       const raidId = interaction.data?.values?.[0];
-      if (!raidId) return ephemeralMessage("No raid selected.", undefined, true);
+      if (!isUuid(raidId)) {
+        return ephemeralMessage("No valid raid selected.", undefined, true);
+      }
 
       const ctx = await discordGetReminderContext(
         discordServerId,
@@ -749,7 +831,7 @@ export async function POST(request: Request) {
     // 3g. /remind role mention toggle (Raid reminder only)
     if (customId.startsWith("remind_toggle_role:")) {
       const [, raidId, nextFlag] = customId.split(":");
-      if (!raidId) return ephemeralMessage("Invalid raid.", undefined, true);
+      if (!isUuid(raidId)) return ephemeralMessage("Invalid raid.", undefined, true);
 
       const ctx = await discordGetReminderContext(
         discordServerId,
@@ -781,7 +863,7 @@ export async function POST(request: Request) {
       const [, rawType, raidId, mentionFlag] = customId.split(":");
       const templateType: ReminderTemplateType =
         rawType === "raid_reminder" ? "raid_reminder" : "signup_reminder";
-      if (!raidId) return ephemeralMessage("Invalid raid.");
+      if (!isUuid(raidId)) return ephemeralMessage("Invalid raid.");
 
       const ctx = await discordGetReminderContext(
         discordServerId,
@@ -811,7 +893,9 @@ export async function POST(request: Request) {
                 {
                   type: 4, // Text Input
                   custom_id: "reminder_message",
-                  label: "Message (supports {raid_name}, {raid_time})",
+                  label: "Reminder message",
+                  placeholder:
+                    "Supports {raid_name}, {raid_time}, {pull_time}, {raid_link}",
                   style: 2, // Paragraph
                   required: true,
                   min_length: 5,
@@ -830,7 +914,7 @@ export async function POST(request: Request) {
       const [, rawType, raidId, mentionFlag] = customId.split(":");
       const templateType: ReminderTemplateType =
         rawType === "raid_reminder" ? "raid_reminder" : "signup_reminder";
-      if (!raidId) return ephemeralMessage("Invalid raid.", undefined, true);
+      if (!isUuid(raidId)) return ephemeralMessage("Invalid raid.", undefined, true);
 
       return handleReminderDispatch({
         interaction,
@@ -857,7 +941,7 @@ export async function POST(request: Request) {
       const editedText =
         interaction.data?.components?.[0]?.components?.[0]?.value?.trim() ?? "";
 
-      if (!raidId || editedText.length < 5) {
+      if (!isUuid(raidId) || editedText.length < 5) {
         return ephemeralMessage("Reminder message cannot be empty.");
       }
 
@@ -991,52 +1075,75 @@ async function handleReminderDispatch(input: {
   const interactionToken = input.interaction.token ?? "";
 
   after(async () => {
-    const report = await sendBulkSignupReminderDms({
-      message: renderedMessage,
-      recipients,
-    });
-
-    await discordRecordReminderAudit({
-      discordServerId: input.discordServerId,
-      actorDiscordId: input.actorDiscordId,
-      raidId: ctx.raid_id!,
-      action: "discord.signup_reminder_sent",
-      metadata: {
-        via: "discord_slash",
-        total_recipients: report.totalRecipients,
-        sent_count: report.sentCount,
-        failed_count: report.failed.length,
-      },
-    }).catch(() => {});
-
-    const failureLines =
-      report.failed.length > 0
-        ? [
-            "",
-            `**Delivery failures (${report.failed.length}):**`,
-            ...report.failed
-              .slice(0, 15)
-              .map((f) => `• ${f.displayName}: ${f.reason}`),
-          ]
-        : [];
-
-    if (appId && interactionToken) {
-      await editDiscordInteractionOriginalResponse({
-        applicationId: appId,
-        interactionToken,
-        payload: {
-          content: [
-            `✅ **Signup Reminder DMs complete** for **${ctx.raid_name}**`,
-            `Delivered: **${report.sentCount}/${report.totalRecipients}** (non-responding members with approved characters).`,
-            ...failureLines,
-          ]
-            .join("\n")
-            .slice(0, 2000),
-          allowed_mentions: { parse: [] },
-        },
+    try {
+      const report = await sendBulkSignupReminderDms({
+        message: renderedMessage,
+        recipients,
       });
+
+      await discordRecordReminderAudit({
+        discordServerId: input.discordServerId,
+        actorDiscordId: input.actorDiscordId,
+        raidId: ctx.raid_id!,
+        action: "discord.signup_reminder_sent",
+        metadata: {
+          via: "discord_slash",
+          total_recipients: report.totalRecipients,
+          sent_count: report.sentCount,
+          failed_count: report.failed.length,
+        },
+      }).catch(() => {});
+
+      const failureLines =
+        report.failed.length > 0
+          ? [
+              "",
+              `**Delivery failures (${report.failed.length}):**`,
+              ...report.failed
+                .slice(0, 15)
+                .map((f) => `• ${f.displayName}: ${f.reason}`),
+            ]
+          : [];
+
+      if (appId && interactionToken) {
+        await editDiscordInteractionOriginalResponse({
+          applicationId: appId,
+          interactionToken,
+          payload: {
+            content: [
+              `✅ **Signup Reminder DMs complete** for **${ctx.raid_name}**`,
+              `Delivered: **${report.sentCount}/${report.totalRecipients}** (non-responding members with approved characters).`,
+              ...failureLines,
+            ]
+              .join("\n")
+              .slice(0, 2000),
+            components: [],
+            allowed_mentions: { parse: [] },
+          },
+        });
+      }
+    } catch {
+      if (appId && interactionToken) {
+        await editDiscordInteractionOriginalResponse({
+          applicationId: appId,
+          interactionToken,
+          payload: {
+            content:
+              "❌ An unexpected error occurred while sending signup reminder DMs. Please check Discord permissions and try again.",
+            components: [],
+            allowed_mentions: { parse: [] },
+          },
+        });
+      }
     }
   });
+
+  if (input.updateExistingOnSync) {
+    // Button click on preview message -> defer updating the existing preview in place (removes double-send risk)
+    return NextResponse.json({
+      type: 6, // DEFERRED_UPDATE_MESSAGE
+    });
+  }
 
   return NextResponse.json({
     type: 5, // DEFERRED_CHANNEL_MESSAGE_WITH_SOURCE (ephemeral)

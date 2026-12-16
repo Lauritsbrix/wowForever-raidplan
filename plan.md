@@ -183,7 +183,14 @@ Miljøvariabler (navne foreslået): NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABA
 ### Fase 4 — consumes og Discord (Gemini + ChatGPT)
 - [x] Consume templates, raid rules, preview, personlige checklists og readiness-indikatorer (Grøn/Gul/Rød/Grå).
 - [x] Bot-linkning med server-side permission check (1:1), announcements + Discord signup, manuel roster-publicering (update existing), manuelle Signup/Raid reminders (`/remind` + website, ingen cron) og `/consumes`.
-- [ ] Gate: migration `202612160001_phase4_consumes_and_discord.sql` + `discord_bot_runtime`-password/`DISCORD_DATABASE_URL`, Discord Interactions endpoint verificeret, slash commands registreret, test-DM/leveringsfejl, `/consumes` synk og duplikatbeskyttelse.
+- [x] Delvis live-verificering (Dev Supabase + Vercel): migration `202612160001_phase4_consumes_and_discord.sql` anvendt, restricted `discord_bot_runtime` konfigureret, TLS Root CA verificeret (`6df995d`), Discord bot installeret & linket til Test guild, Interactions endpoint verificeret, raid announcement leveret, Discord Going signup (Mc Einar) + privat bekræftelse & off-spec knap verificeret (`5ee9fcc`), samt Phase 4 teknisk review-hardening.
+- [ ] Gate (afventer fortsat live-verificering af ChatGPT + ejer):
+  - [ ] Slash command registration (`/consumes`, `/remind`).
+  - [ ] `/consumes` synkronisering mellem Discord og website.
+  - [ ] `/remind` levering (kanal + private DMs) og fejlhåndtering.
+  - [ ] Duplikatbeskyttelse på live Discord-interaktioner.
+  - [ ] Opdatering af eksisterende Discord roster announcement.
+  - [ ] Off-spec toggle synkronisering mellem Discord og website.
 ### Fase 5 — release (alle)
 - [ ] Preview deployment, responsive/accessibility polish, security tests og real guild pilot.
 - [ ] Production Supabase migrations, Vercel env vars, production redirect URLs og cron smoke test.

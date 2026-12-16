@@ -153,20 +153,47 @@ export function RaidWorkspace({
   const revision = useLocalDraft ? localDraft.revision : raid.revision;
   const draftSlots = useLocalDraft ? localDraft.slots : serverDraftSlots;
 
-  // Signup form state
+  // Signup form state (auto-resyncs when server signup changes, e.g. from Discord)
   const myExistingSignup = signups.find((s) => s.userId === currentUserId);
-  const [signupCharId, setSignupCharId] = React.useState(
-    myExistingSignup?.characterId ?? myCharacters[0]?.id ?? "",
-  );
-  const [signupStatus, setSignupStatus] = React.useState<
-    "going" | "tentative" | "declined"
-  >(myExistingSignup?.signupStatus ?? "going");
-  const [allowOffspec, setAllowOffspec] = React.useState(
-    myExistingSignup?.allowOffspec ?? false,
-  );
-  const [signupNote, setSignupNote] = React.useState(
-    myExistingSignup?.note ?? "",
-  );
+  const serverSignupDefaults = {
+    charId: myExistingSignup?.characterId ?? myCharacters[0]?.id ?? "",
+    status: (myExistingSignup?.signupStatus ?? "going") as
+      | "going"
+      | "tentative"
+      | "declined",
+    allowOffspec: myExistingSignup?.allowOffspec ?? false,
+    note: myExistingSignup?.note ?? "",
+  };
+  const serverSignupSig = `${serverSignupDefaults.charId}|${serverSignupDefaults.status}|${serverSignupDefaults.allowOffspec}|${serverSignupDefaults.note}`;
+  const [signupDraft, setSignupDraft] = React.useState<{
+    sig: string;
+    charId: string;
+    status: "going" | "tentative" | "declined";
+    allowOffspec: boolean;
+    note: string;
+  }>({ sig: serverSignupSig, ...serverSignupDefaults });
+
+  const activeSignup =
+    signupDraft.sig === serverSignupSig ? signupDraft : serverSignupDefaults;
+  const signupCharId = activeSignup.charId;
+  const signupStatus = activeSignup.status;
+  const allowOffspec = activeSignup.allowOffspec;
+  const signupNote = activeSignup.note;
+
+  function updateSignupDraft(
+    patch: Partial<{
+      charId: string;
+      status: "going" | "tentative" | "declined";
+      allowOffspec: boolean;
+      note: string;
+    }>,
+  ) {
+    setSignupDraft((prev) => {
+      const base =
+        prev.sig === serverSignupSig ? prev : { sig: serverSignupSig, ...serverSignupDefaults };
+      return { ...base, ...patch };
+    });
+  }
   const [signupPending, setSignupPending] = React.useState(false);
 
   // Slot edit/swap modal state
@@ -958,7 +985,9 @@ export function RaidWorkspace({
                     <Select
                       id="signup-char"
                       value={signupCharId}
-                      onChange={(e) => setSignupCharId(e.target.value)}
+                      onChange={(e) =>
+                        updateSignupDraft({ charId: e.target.value })
+                      }
                       required
                       disabled={raid.status === "cancelled"}
                     >
@@ -979,9 +1008,12 @@ export function RaidWorkspace({
                       id="signup-status"
                       value={signupStatus}
                       onChange={(e) =>
-                        setSignupStatus(
-                          e.target.value as "going" | "tentative" | "declined",
-                        )
+                        updateSignupDraft({
+                          status: e.target.value as
+                            | "going"
+                            | "tentative"
+                            | "declined",
+                        })
                       }
                       disabled={raid.status === "cancelled"}
                     >
@@ -995,7 +1027,9 @@ export function RaidWorkspace({
                     <input
                       type="checkbox"
                       checked={allowOffspec}
-                      onChange={(e) => setAllowOffspec(e.target.checked)}
+                      onChange={(e) =>
+                        updateSignupDraft({ allowOffspec: e.target.checked })
+                      }
                       disabled={raid.status === "cancelled"}
                       className="h-4 w-4 accent-[#0a84ff]"
                     />
@@ -1009,7 +1043,9 @@ export function RaidWorkspace({
                       maxLength={200}
                       placeholder="e.g. 5 min late"
                       value={signupNote}
-                      onChange={(e) => setSignupNote(e.target.value)}
+                      onChange={(e) =>
+                        updateSignupDraft({ note: e.target.value })
+                      }
                       disabled={raid.status === "cancelled"}
                     />
                   </div>

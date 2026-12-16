@@ -48,13 +48,13 @@ export function formatDiscordAnnouncementPayload(input: {
     allowed_mentions: { parse: [] as never[] },
     embeds: [
       {
-        title: input.raidName,
-        description: input.description?.trim() || undefined,
+        title: input.raidName.slice(0, 256),
+        description: input.description?.trim().slice(0, 4096) || undefined,
         color: 0x0a84ff,
         fields: [
           {
             name: "Raid",
-            value: `${input.catalogName} (${input.raidSize} players)`,
+            value: `${input.catalogName} (${input.raidSize} players)`.slice(0, 1024),
             inline: true,
           },
           {
@@ -69,7 +69,7 @@ export function formatDiscordAnnouncementPayload(input: {
           },
           {
             name: "Website",
-            value: `[Open Raid Workspace](${input.raidLink})`,
+            value: `[Open Raid Workspace](${input.raidLink})`.slice(0, 1024),
             inline: false,
           },
         ],
@@ -130,7 +130,7 @@ export function formatDiscordRosterPayload(input: {
     });
     fields.push({
       name: `Group ${g + 1}`,
-      value: lines.join("\n"),
+      value: lines.join("\n").slice(0, 1024),
       inline: true,
     });
   }
@@ -140,12 +140,18 @@ export function formatDiscordRosterPayload(input: {
     allowed_mentions: { parse: [] as never[] },
     embeds: [
       {
-        title: `${input.raidName} — Published Roster`,
-        description: `${input.catalogName} (${input.raidSize} players) · <t:${startUnix}:F>\n[View Roster & Personal Consumes](${input.raidLink})`,
+        title: `${input.raidName} — Published Roster`.slice(0, 256),
+        description: `${input.catalogName} (${input.raidSize} players) · <t:${startUnix}:F>\n[View Roster & Personal Consumes](${input.raidLink})`.slice(
+          0,
+          4096,
+        ),
         color: 0x30d158,
         fields,
         footer: {
-          text: `Published Revision #${input.publishedRevision} · Use /consumes for your private checklist`,
+          text: `Published Revision #${input.publishedRevision} · Use /consumes for your private checklist`.slice(
+            0,
+            2048,
+          ),
         },
       },
     ],

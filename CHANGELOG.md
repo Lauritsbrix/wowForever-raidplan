@@ -2,7 +2,22 @@
 
 All notable changes to **WoW Forever Raid Manager** are documented in this file.
 
-## [Unreleased] — Phase 4: Consumes & Discord Integration
+## [Unreleased] — Phase 4: Consumes & Discord Integration (Partial Live Verification)
+
+### Fixed (Phase 4 Live Verification & Technical Review)
+- Preserved Supabase Root 2021 CA TLS certificate verification in `lib/discord/db.ts` (`6df995d`) and shortened off-spec button `custom_id` prefix to `raid_os:` (`<= 93` chars, within Discord's 100-char limit) (`5ee9fcc`).
+- Fixed button-triggered bulk Signup Reminder DMs (`remind_send:signup_reminder:...`) to return Discord `DEFERRED_UPDATE_MESSAGE` (`type: 6`) instead of spawning a second ephemeral message, cleared Send/Edit buttons (`components: []`) in the deferred follow-up patch, and wrapped `after()` in `try/catch` to prevent stuck interactions.
+- Added atomic duplicate protection (`discordClaimInteraction`) on `raid_os:` off-spec toggles, strict UUID validation on all parsed `custom_id` / select IDs, top-level error handling in `POST /api/discord/interactions`, upfront officer authorization checks on multi-raid `/remind`, and single-roundtrip state updates on `consume_toggle:`.
+- Preserved existing `allow_offspec` consent when re-clicking Going/Tentative on an announcement card for the same character, tightened modal input label & embed field lengths within Discord limits, and fixed client-side resynchronization in `RaidWorkspace` and `RaidConsumesPanel` on server refresh.
+- Added comprehensive Phase 4 interaction regression suite (`tests/unit/discord-interactions-review.test.ts`).
+
+### Verified Live (ChatGPT + Project Owner)
+- Phase 4 migration (`202612160001_phase4_consumes_and_discord.sql`) applied; restricted `discord_bot_runtime` role configured.
+- Discord bot installed and linked to Test guild; Interactions endpoint verified.
+- Raid announcement delivered; Discord Going signup (`Mc Einar`), private confirmation, and optional off-spec button verified.
+
+### Pending Live Verification
+- Slash command registration, `/consumes` synchronization, `/remind` delivery and failure handling, duplicate protection, roster announcement updates, and off-spec toggle synchronization.
 
 ### Added
 - Phase 4 SQL migration (`supabase/migrations/202612160001_phase4_consumes_and_discord.sql`):

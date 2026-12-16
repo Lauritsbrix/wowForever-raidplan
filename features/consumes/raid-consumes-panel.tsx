@@ -112,9 +112,28 @@ export function RaidConsumesPanel({
         note: r.note ?? "",
       })),
   );
-  const [localChecked, setLocalChecked] = React.useState<Set<string>>(
-    () => new Set(checksByUser[currentUserId] ?? []),
+  const serverCheckedKeys = React.useMemo(
+    () => checksByUser[currentUserId] ?? [],
+    [checksByUser, currentUserId],
   );
+  const serverCheckedSig = React.useMemo(
+    () => [...serverCheckedKeys].sort().join("|"),
+    [serverCheckedKeys],
+  );
+  const [optimisticChecks, setOptimisticChecks] = React.useState<{
+    sig: string;
+    overrides: Record<string, boolean>;
+  }>({ sig: serverCheckedSig, overrides: {} });
+  const localChecked = React.useMemo(() => {
+    const next = new Set(serverCheckedKeys);
+    if (optimisticChecks.sig === serverCheckedSig) {
+      for (const [key, value] of Object.entries(optimisticChecks.overrides)) {
+        if (value) next.add(key);
+        else next.delete(key);
+      }
+    }
+    return next;
+  }, [serverCheckedKeys, serverCheckedSig, optimisticChecks]);
   const [saving, setSaving] = React.useState(false);
   const [togglingKey, setTogglingKey] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
@@ -201,12 +220,13 @@ export function RaidConsumesPanel({
     setTogglingKey(itemKey);
     setError(null);
 
-    setLocalChecked((prev) => {
-      const next = new Set(prev);
-      if (nextChecked) next.add(itemKey);
-      else next.delete(itemKey);
-      return next;
-    });
+    setOptimisticChecks((prev) => ({
+      sig: serverCheckedSig,
+      overrides: {
+        ...(prev.sig === serverCheckedSig ? prev.overrides : {}),
+        [itemKey]: nextChecked,
+      },
+    }));
 
     const res = await toggleConsumeCheckAction({
       guildId,
@@ -217,11 +237,11 @@ export function RaidConsumesPanel({
 
     if (!res.ok) {
       setError(res.error ?? "Could not update checklist.");
-      setLocalChecked((prev) => {
-        const reverted = new Set(prev);
-        if (nextChecked) reverted.delete(itemKey);
-        else reverted.add(itemKey);
-        return reverted;
+      setOptimisticChecks((prev) => {
+        if (prev.sig !== serverCheckedSig) return prev;
+        const rest = { ...prev.overrides };
+        delete rest[itemKey];
+        return { sig: serverCheckedSig, overrides: rest };
       });
     } else {
       router.refresh();

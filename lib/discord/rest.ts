@@ -404,15 +404,20 @@ export async function editDiscordInteractionOriginalResponse(input: {
   interactionToken: string;
   payload: Record<string, unknown>;
   fetchImpl?: typeof fetch;
-}): Promise<void> {
+}): Promise<boolean> {
   const fetchImpl = input.fetchImpl ?? fetch;
-  await fetchImpl(
-    `${DISCORD_API_BASE}/webhooks/${encodeURIComponent(input.applicationId)}/${encodeURIComponent(input.interactionToken)}/messages/@original`,
-    {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(input.payload),
-      cache: "no-store",
-    },
-  );
+  try {
+    const res = await fetchImpl(
+      `${DISCORD_API_BASE}/webhooks/${encodeURIComponent(input.applicationId)}/${encodeURIComponent(input.interactionToken)}/messages/@original`,
+      {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(input.payload),
+        cache: "no-store",
+      },
+    );
+    return res.ok;
+  } catch {
+    return false;
+  }
 }
