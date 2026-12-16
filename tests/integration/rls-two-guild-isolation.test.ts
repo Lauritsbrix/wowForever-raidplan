@@ -351,6 +351,28 @@ describe.skipIf(!hasSupabaseIntegrationEnv)(
         expect(failedSync.data.main_spec).toBe("Retribution");
         expect(failedSync.data.fetched_at).toBe(originalFetchedAt);
 
+        // A role update must persist both the audit actor and the notification actor.
+        const roleUpdate = await clientB.rpc("update_character_specs_and_roles", {
+          p_guild_id: guildAId,
+          p_character_id: charId,
+          p_main_spec: "Retribution",
+          p_main_spec_id: 184,
+          p_main_role: "dps",
+          p_off_spec: "Protection",
+          p_off_spec_id: 267,
+          p_off_role: "tank",
+        });
+        expect(roleUpdate.error).toBeNull();
+        const audit = await clientA.from("audit_log").select("actor_id")
+          .eq("guild_id", guildAId).eq("entity_id", charId)
+          .eq("action", "character.role_updated").single();
+        expect(audit.error).toBeNull();
+        expect(audit.data?.actor_id).toBe(userBId);
+        const notice = await clientA.from("guild_notifications").select("actor_user_id")
+          .eq("guild_id", guildAId).eq("entity_id", charId).eq("category", "character_role_changed").single();
+        expect(notice.error).toBeNull();
+        expect(notice.data?.actor_user_id).toBe(userBId);
+
         // 5c. Phase 3 raids: catalog automatic size, signup, draft hidden from raider, optimistic concurrency, publish visible
         const raidStart = new Date(Date.now() + 86_400_000).toISOString();
         const raidDeadline = new Date(Date.now() + 43_200_000).toISOString();
