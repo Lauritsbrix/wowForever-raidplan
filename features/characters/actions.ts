@@ -340,6 +340,23 @@ export async function reviewCharacterClaimAction(
     };
   }
 
+  if (parsed.data.decision === "approved") {
+    const { data: claimRow } = await supabase
+      .from("characters")
+      .select("user_id")
+      .eq("id", parsed.data.characterId)
+      .eq("guild_id", parsed.data.guildId)
+      .maybeSingle();
+
+    if (claimRow && claimRow.user_id === user.id) {
+      return {
+        ok: false,
+        error:
+          "Self-approval is not permitted. Another authorized Officer, Admin, or Owner must approve your claim.",
+      };
+    }
+  }
+
   const { error } = await supabase.rpc("review_character_claim", {
     p_guild_id: parsed.data.guildId,
     p_character_id: parsed.data.characterId,
@@ -539,6 +556,14 @@ export async function officerReleaseOrReassignCharacterAction(
     return {
       ok: false,
       error: "Only guild Officers, Admins, or the Owner can release or reassign characters.",
+    };
+  }
+
+  if (parsed.data.newOwnerUserId && parsed.data.newOwnerUserId === user.id) {
+    return {
+      ok: false,
+      error:
+        "Self-assignment is not permitted. Another authorized Officer, Admin, or Owner must assign a character to you.",
     };
   }
 

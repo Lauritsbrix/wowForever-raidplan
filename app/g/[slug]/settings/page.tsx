@@ -137,6 +137,7 @@ export default async function GuildSettingsPage({
       {isStaff && consumeTemplatesRes ? (
         <ConsumeTemplatesCard
           guildId={guild.id}
+          guildSlug={guild.slug}
           templates={consumeTemplatesRes.templates}
         />
       ) : null}

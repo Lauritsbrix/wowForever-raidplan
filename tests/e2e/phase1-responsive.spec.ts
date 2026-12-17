@@ -5,6 +5,7 @@ const VIEWPORTS = [
   { name: "tablet-768", width: 768, height: 1024 },
   { name: "laptop-1024", width: 1024, height: 768 },
   { name: "desktop-1440", width: 1440, height: 900 },
+  { name: "desktop-1920", width: 1920, height: 1080 },
 ] as const;
 
 test.describe("Responsive design, auth boundaries, keyboard nav & security headers", () => {
@@ -21,6 +22,9 @@ test.describe("Responsive design, auth boundaries, keyboard nav & security heade
     await expect(page).toHaveURL(/\/login/);
 
     await page.goto("/g/non-existent-guild/raids");
+    await expect(page).toHaveURL(/\/login/);
+
+    await page.goto("/g/non-existent-guild/consumes");
     await expect(page).toHaveURL(/\/login/);
   });
 

@@ -5,6 +5,7 @@ import {
   createConsumeTemplateSchema,
   saveRaidConsumeRulesSchema,
   toggleConsumeCheckSchema,
+  updateConsumeTemplateSchema,
 } from "@/features/consumes/schemas";
 import type { ActionResult } from "@/features/guilds/actions";
 import {
@@ -68,6 +69,48 @@ export async function createConsumeTemplateAction(
   }
 
   revalidatePath(`/g/${membership.slug}/settings`);
+  revalidatePath(`/g/${membership.slug}/consumes`);
+  return { ok: true, data: { id: (data as { id: string }).id } };
+}
+
+export async function updateConsumeTemplateAction(
+  input: unknown,
+): Promise<ActionResult<{ id: string }>> {
+  const parsed = updateConsumeTemplateSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: parsed.error.issues[0]?.message ?? "Invalid consume template.",
+    };
+  }
+
+  const { supabase, user } = await requireAuthenticatedUser();
+  const membership = await getMembership(supabase, parsed.data.guildId, user.id);
+  if (!membership || !canManageConsumesAndReminders(membership.role)) {
+    return { ok: false, error: "Insufficient permissions." };
+  }
+
+  const payload = parsed.data.items.map((item) => ({
+    itemName: item.itemName,
+    quantity: item.quantity,
+    targetClass: item.targetClass?.trim() || null,
+    targetRole: item.targetRole || null,
+    note: item.note?.trim() || null,
+  }));
+
+  const { data, error } = await supabase.rpc("update_consume_template", {
+    p_guild_id: parsed.data.guildId,
+    p_template_id: parsed.data.templateId,
+    p_name: parsed.data.name,
+    p_items_json: payload,
+  });
+
+  if (error || !data) {
+    return { ok: false, error: error?.message ?? "Could not update template." };
+  }
+
+  revalidatePath(`/g/${membership.slug}/settings`);
+  revalidatePath(`/g/${membership.slug}/consumes`);
   return { ok: true, data: { id: (data as { id: string }).id } };
 }
 
@@ -91,6 +134,7 @@ export async function deleteConsumeTemplateAction(
   }
 
   revalidatePath(`/g/${membership.slug}/settings`);
+  revalidatePath(`/g/${membership.slug}/consumes`);
   return { ok: true };
 }
 
@@ -130,6 +174,7 @@ export async function saveRaidConsumeRulesAction(
   }
 
   revalidatePath(`/g/${membership.slug}/raids/${parsed.data.raidId}`);
+  revalidatePath(`/g/${membership.slug}/consumes`);
   return { ok: true };
 }
 
@@ -159,5 +204,7 @@ export async function toggleConsumeCheckAction(
   }
 
   revalidatePath(`/g/${membership.slug}/raids/${parsed.data.raidId}`);
+  revalidatePath(`/g/${membership.slug}/consumes`);
+  revalidatePath(`/g/${membership.slug}`);
   return { ok: true, data: { checked: Boolean(data) } };
 }

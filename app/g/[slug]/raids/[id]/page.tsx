@@ -10,9 +10,17 @@ import {
 } from "@/features/discord/queries";
 import { RaidDiscordPanel } from "@/features/discord/raid-discord-panel";
 import { loadRaidWorkspaceData } from "@/features/raids/queries";
-import { RaidWorkspace } from "@/features/raids/raid-workspace";
+import {
+  RaidWorkspace,
+  type ConsumeReadinessOverview,
+} from "@/features/raids/raid-workspace";
 import { canManageConsumesAndReminders } from "@/lib/auth/permissions";
 import { requireGuildContext } from "@/lib/auth/session";
+import {
+  computeReadinessIndicator,
+  resolvePersonalConsumes,
+} from "@/lib/consumes/engine";
+import { resolveEffectiveSpecRole } from "@/lib/wow/spec-roles";
 
 export const metadata = {
   title: "Raid Workspace",
@@ -58,6 +66,62 @@ export default async function GuildRaidDetailPage({
     workspace.draftVersion?.slots ??
     [];
 
+  // Compute informational consume readiness overview for the top Raid Overview strip
+  const consumeOverview: ConsumeReadinessOverview = (() => {
+    let readyCount = 0;
+    let partialCount = 0;
+    let uncheckedCount = 0;
+    if (consumeData.rules.length > 0) {
+      const seenUsers = new Set<string>();
+      for (const s of activeSlots) {
+        if (!s.userId || !s.className) continue;
+        seenUsers.add(s.userId);
+        const roleResolved =
+          s.assignedRole ??
+          resolveEffectiveSpecRole({
+            className: s.className,
+            specName: s.assignedSpec ?? s.mainSpec,
+          });
+        const items = resolvePersonalConsumes(consumeData.rules, {
+          className: s.className,
+          assignedRole: roleResolved,
+        });
+        const r = computeReadinessIndicator(
+          items,
+          new Set(consumeData.checksByUser[s.userId] ?? []),
+        );
+        if (r.status === "green") readyCount += 1;
+        else if (r.status === "yellow") partialCount += 1;
+        else if (r.status === "red") uncheckedCount += 1;
+      }
+      for (const su of workspace.signups) {
+        if (su.signupStatus === "declined" || seenUsers.has(su.userId)) continue;
+        const roleResolved = resolveEffectiveSpecRole({
+          confirmedRole: su.confirmedMainRole,
+          className: su.className,
+          specName: su.mainSpec,
+        });
+        const items = resolvePersonalConsumes(consumeData.rules, {
+          className: su.className,
+          assignedRole: roleResolved,
+        });
+        const r = computeReadinessIndicator(
+          items,
+          new Set(consumeData.checksByUser[su.userId] ?? []),
+        );
+        if (r.status === "green") readyCount += 1;
+        else if (r.status === "yellow") partialCount += 1;
+        else if (r.status === "red") uncheckedCount += 1;
+      }
+    }
+    return {
+      readyCount,
+      partialCount,
+      uncheckedCount,
+      ruleCount: consumeData.rules.length,
+    };
+  })();
+
   return (
     <div className="space-y-6">
       <RaidWorkspace
@@ -67,6 +131,7 @@ export default async function GuildRaidDetailPage({
         currentUserId={user.id}
         currentUserRole={role}
         workspace={workspace}
+        consumeOverview={consumeOverview}
       />
 
       {isStaff && discordSettings && messageMeta ? (

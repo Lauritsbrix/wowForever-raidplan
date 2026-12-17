@@ -8,6 +8,7 @@ import {
   createRaidTemplateSchema,
   raidRevisionActionSchema,
   saveDraftRosterSchema,
+  saveRaidGroupBlueprintSchema,
   toRaidConstraintsJson,
   updateRaidSchema,
   upsertSignupSchema,
@@ -23,6 +24,7 @@ import {
   type BenchEntry,
   type DraftLockedSlot,
   type DraftRosterSlot,
+  type ManualPlacementConflict,
   type UnmetRequirement,
 } from "@/lib/draft/engine";
 import { resolveVerifiedSpecRole } from "@/lib/wow/spec-roles";
@@ -248,13 +250,15 @@ export async function runAutoDraftAction(input: {
   guildId: string;
   raidId: string;
   expectedRevision: number;
-  preserveLocks: boolean;
+  mode?: "preserve_manual" | "rebuild_all";
+  preserveLocks?: boolean;
 }): Promise<
   ActionResult<{
     revision: number;
     slots: DraftRosterSlot[];
     bench: BenchEntry[];
     unmetRequirements: UnmetRequirement[];
+    manualPlacementConflicts: ManualPlacementConflict[];
   }>
 > {
   const parsed = raidRevisionActionSchema.safeParse(input);
@@ -285,10 +289,17 @@ export async function runAutoDraftAction(input: {
     };
   }
 
+  const preserveManual =
+    input.mode === "preserve_manual" ||
+    (input.mode === undefined && Boolean(input.preserveLocks));
+
   const currentDraftSlots = workspace.draftVersion?.slots ?? [];
-  const lockedSlots: DraftLockedSlot[] = input.preserveLocks
+  const manualPlacements: DraftLockedSlot[] = preserveManual
     ? currentDraftSlots
-        .filter((s) => s.locked && s.characterId && s.userId)
+        .filter(
+          (s) =>
+            s.placementSource === "manual" && s.characterId && s.userId,
+        )
         .map((s) => ({
           slotIndex: s.slotIndex,
           characterId: s.characterId!,
@@ -306,7 +317,9 @@ export async function runAutoDraftAction(input: {
     raidSize: workspace.raid.size,
     constraints: workspace.raid.constraints,
     signups: workspace.signups,
-    lockedSlots,
+    lockedSlots: [],
+    manualPlacements,
+    groupBlueprint: workspace.groupBlueprint,
     specRoleResolver: resolveVerifiedSpecRole,
   });
 
@@ -315,7 +328,8 @@ export async function runAutoDraftAction(input: {
     characterId: slot.characterId,
     assignedSpec: slot.assignedSpec,
     assignedRole: slot.assignedRole,
-    locked: slot.locked,
+    locked: false,
+    placementSource: slot.placementSource ?? "auto",
   }));
 
   const { data, error } = await supabase.rpc("save_raid_draft_roster", {
@@ -330,7 +344,9 @@ export async function runAutoDraftAction(input: {
   }
 
   const row = Array.isArray(data) ? data[0] : data;
-  const newRevision = (row as { revision: number } | null)?.revision ?? parsed.data.expectedRevision + 1;
+  const newRevision =
+    (row as { revision: number } | null)?.revision ??
+    parsed.data.expectedRevision + 1;
 
   revalidatePath(`/g/${membership.slug}/raids/${parsed.data.raidId}`);
   return {
@@ -340,8 +356,43 @@ export async function runAutoDraftAction(input: {
       slots: draft.slots,
       bench: draft.bench,
       unmetRequirements: draft.unmetRequirements,
+      manualPlacementConflicts: draft.manualPlacementConflicts,
     },
   };
+}
+
+export async function saveRaidGroupBlueprintAction(
+  input: unknown,
+): Promise<ActionResult> {
+  const parsed = saveRaidGroupBlueprintSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: parsed.error.issues[0]?.message ?? "Invalid group blueprint.",
+    };
+  }
+
+  const { supabase, user } = await requireAuthenticatedUser();
+  const membership = await getMembership(supabase, parsed.data.guildId, user.id);
+  if (!membership || !canDraftAndPublish(membership.role)) {
+    return {
+      ok: false,
+      error: "Only guild officers, admins, or the owner can save group blueprints.",
+    };
+  }
+
+  const { error } = await supabase.rpc("upsert_raid_group_blueprint", {
+    p_guild_id: parsed.data.guildId,
+    p_raid_type_id: parsed.data.raidTypeId,
+    p_groups_json: parsed.data.groups,
+  });
+
+  if (error) {
+    return { ok: false, error: error.message };
+  }
+
+  revalidatePath(`/g/${membership.slug}/raids`);
+  return { ok: true };
 }
 
 export async function saveDraftRosterAction(

@@ -5,12 +5,9 @@ import { useRouter } from "next/navigation";
 import {
   CheckSquare,
   FlaskConical,
-  Plus,
   Square,
-  Trash2,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -18,13 +15,19 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Input, Select } from "@/components/ui/form-controls";
+import { Select } from "@/components/ui/form-controls";
 import { ErrorBanner } from "@/components/ui/states";
 import { WowClassIcon } from "@/components/ui/wow-icons";
 import {
   saveRaidConsumeRulesAction,
   toggleConsumeCheckAction,
 } from "@/features/consumes/actions";
+import {
+  ConsumeTableEditor,
+  editableRowsToPayload,
+  rulesToEditableRows,
+  type EditableConsumeRow,
+} from "@/features/consumes/consume-table-editor";
 import type { ConsumeTemplateRecord } from "@/features/consumes/queries";
 import type { RaidSignupDetail } from "@/features/raids/queries";
 import {
@@ -85,13 +88,16 @@ function ReadinessBadge({
   return <Badge variant="neutral">● No requirements</Badge>;
 }
 
-interface EditableRuleRow {
-  rowId: string;
-  itemName: string;
-  quantity: string;
-  targetClass: string;
-  targetRole: string;
-  note: string;
+function serializeRuleRows(rows: readonly EditableConsumeRow[]): string {
+  return JSON.stringify(
+    rows.map((r) => [
+      r.itemName.trim(),
+      r.quantity.trim(),
+      r.targetClass,
+      r.targetRole,
+      r.note.trim(),
+    ]),
+  );
 }
 
 export function RaidConsumesPanel({
@@ -107,19 +113,25 @@ export function RaidConsumesPanel({
   signups,
 }: RaidConsumesPanelProps) {
   const router = useRouter();
-  const nextRowCounter = React.useRef(rules.length);
   const [templateSelectVal, setTemplateSelectVal] = React.useState("");
-  const [editableRules, setEditableRules] = React.useState<EditableRuleRow[]>(
-    () =>
-      rules.map((r, idx) => ({
-        rowId: `rule-${idx}`,
-        itemName: r.itemName,
-        quantity: String(r.quantity),
-        targetClass: r.targetClass ?? "",
-        targetRole: r.targetRole ?? "",
-        note: r.note ?? "",
-      })),
+  const [editableRules, setEditableRules] = React.useState<EditableConsumeRow[]>(
+    () => rulesToEditableRows(rules),
   );
+  const [savedSig, setSavedSig] = React.useState<string>(() =>
+    serializeRuleRows(rulesToEditableRows(rules)),
+  );
+  const isDirty = React.useMemo(
+    () => serializeRuleRows(editableRules) !== savedSig,
+    [editableRules, savedSig],
+  );
+  const knownItemNames = React.useMemo(() => {
+    const set = new Set<string>();
+    for (const r of rules) if (r.itemName.trim()) set.add(r.itemName.trim());
+    for (const t of templates) {
+      for (const it of t.items) if (it.itemName.trim()) set.add(it.itemName.trim());
+    }
+    return Array.from(set).sort((a, b) => a.localeCompare(b));
+  }, [rules, templates]);
   const serverCheckedKeys = React.useMemo(
     () => checksByUser[currentUserId] ?? [],
     [checksByUser, currentUserId],
@@ -269,29 +281,22 @@ export function RaidConsumesPanel({
     setTogglingKey(null);
   }
 
-  async function handleSaveRules(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function handleSaveRules() {
     setSaving(true);
     setError(null);
     setSavedNotice(false);
 
+    const payload = editableRowsToPayload(editableRules);
     const res = await saveRaidConsumeRulesAction({
       guildId,
       raidId,
-      rules: editableRules
-        .filter((r) => r.itemName.trim().length > 0)
-        .map((r) => ({
-          itemName: r.itemName.trim(),
-          quantity: Number(r.quantity) || 1,
-          targetClass: r.targetClass.trim() || undefined,
-          targetRole: r.targetRole as "" | "tank" | "healer" | "dps",
-          note: r.note.trim() || undefined,
-        })),
+      rules: payload,
     });
 
     if (!res.ok) {
       setError(res.error ?? "Could not save consume rules.");
     } else {
+      setSavedSig(serializeRuleRows(editableRules));
       setSavedNotice(true);
       router.refresh();
     }
@@ -301,19 +306,7 @@ export function RaidConsumesPanel({
   function handleApplyTemplate(templateId: string) {
     const tpl = templates.find((t) => t.id === templateId);
     if (!tpl) return;
-    setEditableRules(
-      tpl.items.map((item) => {
-        nextRowCounter.current += 1;
-        return {
-          rowId: `rule-${nextRowCounter.current}`,
-          itemName: item.itemName,
-          quantity: String(item.quantity),
-          targetClass: item.targetClass ?? "",
-          targetRole: item.targetRole ?? "",
-          note: item.note ?? "",
-        };
-      }),
-    );
+    setEditableRules(rulesToEditableRows(tpl.items));
     setTemplateSelectVal("");
     setSavedNotice(false);
   }
@@ -442,142 +435,34 @@ export function RaidConsumesPanel({
           </CardHeader>
 
           <CardContent className="space-y-4">
-            <form onSubmit={handleSaveRules} className="space-y-2.5">
-              {editableRules.map((row, idx) => (
-                <div
-                  key={row.rowId}
-                  className="grid grid-cols-12 items-center gap-1.5 rounded-xl border border-white/[0.07] bg-[#121217] p-2"
-                >
-                  <Input
-                    aria-label={`Consume item name ${idx + 1}`}
-                    className="col-span-5 h-8 text-xs sm:col-span-4"
-                    placeholder="Item name"
-                    value={row.itemName}
-                    onChange={(e) =>
-                      setEditableRules((prev) =>
-                        prev.map((it) =>
-                          it.rowId === row.rowId
-                            ? { ...it, itemName: e.target.value }
-                            : it,
-                        ),
-                      )
-                    }
-                  />
-                  <Input
-                    aria-label={`Quantity for rule ${idx + 1}`}
-                    className="col-span-2 h-8 text-xs sm:col-span-1"
-                    type="number"
-                    min={1}
-                    max={999}
-                    value={row.quantity}
-                    onChange={(e) =>
-                      setEditableRules((prev) =>
-                        prev.map((it) =>
-                          it.rowId === row.rowId
-                            ? { ...it, quantity: e.target.value }
-                            : it,
-                        ),
-                      )
-                    }
-                  />
-                  <Input
-                    aria-label={`Target class for rule ${idx + 1}`}
-                    className="col-span-5 h-8 text-xs sm:col-span-2"
-                    placeholder="All classes"
-                    value={row.targetClass}
-                    onChange={(e) =>
-                      setEditableRules((prev) =>
-                        prev.map((it) =>
-                          it.rowId === row.rowId
-                            ? { ...it, targetClass: e.target.value }
-                            : it,
-                        ),
-                      )
-                    }
-                  />
-                  <Select
-                    aria-label={`Target role for rule ${idx + 1}`}
-                    className="col-span-5 h-8 text-xs sm:col-span-2"
-                    value={row.targetRole}
-                    onChange={(e) =>
-                      setEditableRules((prev) =>
-                        prev.map((it) =>
-                          it.rowId === row.rowId
-                            ? { ...it, targetRole: e.target.value }
-                            : it,
-                        ),
-                      )
-                    }
-                  >
-                    <option value="">All roles</option>
-                    <option value="tank">Tank</option>
-                    <option value="healer">Healer</option>
-                    <option value="dps">DPS</option>
-                  </Select>
-                  <Input
-                    aria-label={`Note for rule ${idx + 1}`}
-                    className="col-span-6 h-8 text-xs sm:col-span-2"
-                    placeholder="Note"
-                    value={row.note}
-                    onChange={(e) =>
-                      setEditableRules((prev) =>
-                        prev.map((it) =>
-                          it.rowId === row.rowId
-                            ? { ...it, note: e.target.value }
-                            : it,
-                        ),
-                      )
-                    }
-                  />
-                  <button
-                    type="button"
-                    aria-label="Remove consume rule"
-                    onClick={() =>
-                      setEditableRules((prev) =>
-                        prev.filter((it) => it.rowId !== row.rowId),
-                      )
-                    }
-                    className="col-span-1 flex h-8 items-center justify-center text-[#a1a1aa] hover:text-[#ff6961]"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              ))}
-
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => {
-                    nextRowCounter.current += 1;
-                    setEditableRules((prev) => [
-                      ...prev,
-                      {
-                        rowId: `rule-${nextRowCounter.current}`,
-                        itemName: "",
-                        quantity: "5",
-                        targetClass: "",
-                        targetRole: "",
-                        note: "",
-                      },
-                    ]);
-                  }}
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  Add rule
-                </Button>
-
-                <div className="flex items-center gap-2">
-                  {savedNotice ? (
-                    <span className="text-xs text-[#5ee17d]">Saved</span>
-                  ) : null}
-                  <Button type="submit" size="sm" disabled={saving}>
-                    {saving ? "Saving…" : "Save rules"}
-                  </Button>
-                </div>
+            {savedNotice ? (
+              <div
+                role="status"
+                className="rounded-xl border border-[#30d158]/30 bg-[#30d158]/10 px-3 py-2 text-xs text-[#7ef29a]"
+              >
+                Consume rules saved. Existing player checklists were preserved.
               </div>
-            </form>
+            ) : null}
+
+            <ConsumeTableEditor
+              rows={editableRules}
+              onChange={(next) => {
+                setEditableRules(next);
+                setSavedNotice(false);
+              }}
+              knownItemNames={knownItemNames}
+              dirty={isDirty}
+              saving={saving}
+              saveLabel="Save raid rules"
+              onSave={handleSaveRules}
+              onDiscard={() => {
+                const reset = rulesToEditableRows(rules);
+                setEditableRules(reset);
+                setSavedSig(serializeRuleRows(reset));
+                setSavedNotice(false);
+              }}
+              datalistId={`raid-consumes-list-${raidId}`}
+            />
 
             {/* Officer Readiness & Preview Table (Informational only) */}
             <div className="border-t border-white/[0.08] pt-3">

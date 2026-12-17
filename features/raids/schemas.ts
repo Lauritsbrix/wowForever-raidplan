@@ -180,10 +180,54 @@ export const saveDraftRosterSchema = z.object({
       characterId: z.string().uuid().nullable(),
       assignedSpec: z.string().trim().max(40).nullable(),
       assignedRole: z.enum(["tank", "healer", "dps"]).nullable(),
-      locked: z.boolean(),
+      locked: z.boolean().default(false),
+      placementSource: z.enum(["auto", "manual"]).default("auto"),
     }),
   ),
 });
+
+export const groupBlueprintSlotSchema = z.object({
+  role: z.enum(["tank", "healer", "dps"]).nullable().optional(),
+  className: z.string().trim().max(32).nullable().optional(),
+});
+
+export const groupBlueprintConfigSchema = z.object({
+  groupIndex: z.number().int().min(0).max(7),
+  label: z.string().trim().max(40).nullable().optional(),
+  slots: z.array(groupBlueprintSlotSchema).max(5),
+});
+
+export const saveRaidGroupBlueprintSchema = z
+  .object({
+    guildId: z.string().uuid(),
+    raidTypeId: z.enum(RAID_TYPE_IDS),
+    groups: z.array(groupBlueprintConfigSchema),
+  })
+  .superRefine((data, ctx) => {
+    const entry = getRaidCatalogEntry(data.raidTypeId);
+    if (!entry) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Unsupported raid type.",
+      });
+      return;
+    }
+    const maxGroups = entry.size / 5;
+    if (data.groups.length > maxGroups) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: `${entry.name} supports at most ${maxGroups} groups.`,
+      });
+    }
+    for (const grp of data.groups) {
+      if (grp.groupIndex >= maxGroups) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: `Group index ${grp.groupIndex + 1} exceeds ${maxGroups} groups for ${entry.name}.`,
+        });
+      }
+    }
+  });
 
 export const raidRevisionActionSchema = z.object({
   guildId: z.string().uuid(),

@@ -2,6 +2,30 @@
 
 All notable changes to **WoW Forever Raid Manager** are documented in this file.
 
+## [Unreleased] — Phase 6 (Slice 2): Visual Raid Builder, Dedicated Consumes Workspace, Navigation Redesign & Claim Hardening
+
+### Added
+- Additive SQL migration `supabase/migrations/202612170003_phase6_slice2_builder_consumes_and_claims.sql` (preserving all prior migrations `0001`–`202612170002` and using `audit_log.actor_id` on every audit insert):
+  - **Legacy claim hardening:** Replaced `register_guild_character` to remove automatic staff approval (every claim starts `'pending'`, enforces rank eligibility & duplicate guards, notifies officers), hardened `review_character_claim` to block self-approval (`p_decision = 'approved' AND v_target.user_id = v_reviewer_id`), and hardened `officer_release_or_reassign_character` to block self-assignment and pending-claim bypasses while preserving existing approved characters.
+  - **Visual Raid Builder persistence:** Added `raid_slots.placement_source` (`'auto' | 'manual'`), updated `save_raid_draft_roster` & `publish_raid_roster` to persist `placement_source` and stop setting individual `locked = true` on new drafts, and added forced-RLS `raid_group_blueprints` + `upsert_raid_group_blueprint` for saved per-raid-type soft group preferences (OD-1 A).
+  - **Transactional consume template editing:** Added `update_consume_template` RPC for atomic in-place consume template updates.
+- Dedicated Consumes Workspace (`app/g/[slug]/consumes/page.tsx`, `features/consumes/consumes-workspace.tsx`, `features/consumes/consume-table-editor.tsx`):
+  - Separated **My Consumes** (upcoming raid pills, character/spec/role, completed vs. missing counts, optimistic checklist synced with Discord `/consumes`) from **Officer Templates** (create, edit in-place, duplicate, delete with confirm, apply to upcoming raid with preview).
+  - Compact inline **Consume Table Editor** (`Item | Quantity (-/input/+) | Class | Role | Notes | Actions`) with `+5 rows`, row duplicate/delete, search/filter, guild item-name autocomplete, unsaved-changes guard, mobile card view, and live Class & Role deduplication preview simulator.
+- Integrated Visual Raid Builder (`features/raids/raid-workspace.tsx`, `features/raids/group-table-card.tsx`, `features/raids/group-blueprint-modal.tsx`):
+  - Compact Raid Overview Strip (roster, signups, composition/missing roles, bench, consume readiness, visibility) + sticky Officer Action Bar for 40-player rosters.
+  - Native HTML5 drag-and-drop (empty move, auto-swap on occupied slot, bench ↔ roster drag displacing occupied player to bench), touch-friendly **Pick & Place** floating bar (`Esc` to cancel), and keyboard-accessible Move/Swap/Edit dialog with zero individual lock controls.
+  - Full-width **Bench below all raid groups** acting as an active dropzone with verified class/spec icons, main/accepted off-spec roles, signup status, timestamp, and bench reason.
+  - 3-option **Redraft** modal (`Preserve Manual Placements` with conflict reporting, `Rebuild Entire Draft`, `Cancel`) and **Saved Group Blueprint** modal per raid type (OD-1 A, OD-2 A).
+- Pure Visual Raid Builder helpers (`moveOrSwapRosterSlots`, `moveBenchPlayerToSlot`, `moveSlotToBench`) and soft group blueprint placement pass in `lib/draft/engine.ts`.
+- TDD regression test suite (`tests/unit/phase6-slice2-builder-consumes-claims.test.ts`) covering migration invariants, self-approval/self-assignment blocks, 40-player Onyxia's Lair + 20-player bench, 35-item consume templates, blueprint validation, and drag/swap/redraft semantics; expanded Playwright E2E responsive suite to 5 viewports (`375px`, `768px`, `1024px`, `1440px`, `1920px`).
+
+### Changed
+- Redesigned guild navigation (`components/layout/guild-shell.tsx`, `app/g/[slug]/layout.tsx`) with grouped desktop sidebar (`Dashboard`, `Raids`, `Consumes`, `Characters` + `Members`, `Settings`), direct **Next Raid** quick-jump pill, and compact 5-slot mobile bottom bar with expandable Guild sheet (zero horizontal overflow at `375px`).
+- Upgraded `features/consumes/raid-consumes-panel.tsx` to use `ConsumeTableEditor` and streamlined `features/consumes/consume-templates-card.tsx` on Settings with a direct link to `/g/[slug]/consumes`.
+- Upgraded operational Guild Dashboard (`app/g/[slug]/page.tsx`) with officer summary cards (Pending Claims & Main Changes breakdown, Unpublished Raids needing roster, Blizzard Guild Sync status) and focused player cards (Next Raid, Personal Consumes link, Main Character with confirmed roles).
+- Removed dead legacy `features/characters/import-character-modal.tsx` and disabled self-approval in `features/characters/characters-workspace.tsx` + `features/characters/actions.ts`.
+
 ## [Unreleased] — Phase 6 (Slice 1): Blizzard Guild Sync, Rank Filtering, 1-Main Ownership, Manual Roles & Officer Notifications
 
 ### Added

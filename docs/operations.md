@@ -27,7 +27,7 @@ This document defines production deployment requirements, migration order, backu
 
 ## 2. Database Migration Order (Strict Sequential Order)
 
-Apply all 7 migrations from `supabase/migrations/` in exact filename order:
+Apply all 10 migrations from `supabase/migrations/` in exact filename order:
 
 1. `202612150001_phase1_core_schema.sql` — Core tables (`profiles`, `guilds`, `guild_members`, `guild_invites`, `audit_log`), single-owner index.
 2. `202612150002_phase1_rls_and_rpcs.sql` — Forced RLS policies & Phase 1 atomic `SECURITY DEFINER` RPCs.
@@ -38,6 +38,7 @@ Apply all 7 migrations from `supabase/migrations/` in exact filename order:
 7. `202612160002_discord_consumes_records.sql` — Initializes `v_slot` / `v_signup` records safely inside `discord_get_personal_consumes_context`.
 8. `202612170001_phase6_guild_sync_ownership_roles.sql` — Phase 6 Slice 1: Blizzard guild link/ranks/roster cache (OD-8 C, OD-9 A), 1-main-per-user claim/main-change ownership, OD-10 B ownership release on rank loss, manual main/off roles, immutable signup role snapshots, OD-4 B raid-start signup lock, and `guild_notifications`.
 9. `202612170002_phase6_audit_actor.sql` — Corrects ten audit writes in eight Slice 1 functions to use `audit_log.actor_id`. Apply before linking a guild or changing roles.
+10. `202612170003_phase6_slice2_builder_consumes_and_claims.sql` — Phase 6 Slice 2: hardens legacy `register_guild_character` (never auto-approves staff), blocks self-approval in `review_character_claim` and self-assignment in `officer_release_or_reassign_character`, adds `raid_slots.placement_source`, forced-RLS `raid_group_blueprints` + `upsert_raid_group_blueprint` (OD-1 A), and transactional `update_consume_template`.
 
 ### Post-Migration Mandatory Step (Database Role Password)
 In Supabase SQL Editor (never commit the password):
@@ -94,7 +95,7 @@ ALTER ROLE discord_bot_runtime WITH LOGIN PASSWORD '<STRONG_RANDOM_PASSWORD>';
 1. **Verified WoW Forever Class/Spec Catalog vs. Live Role Verification:** All 9 classes, 27 specialization IDs/names, and 36 official 56×56 icons are verified against `static-forever-eu` (`4d4cc49`) and integrated in `lib/wow/forever-catalog.ts`. Because Blizzard's static endpoints do not expose raid roles, only **Paladin** (`Holy` `594`, `Protection` `267`, `Retribution` `184`) currently has live-character-verified automatic role detection; remaining classes safely return `null` until live character specialization fixtures and Phase 6A manual role selection are completed.
 2. **In-Memory Rate Limiting:** `lib/auth/rate-limit.ts` uses per-instance memory, which resets across Vercel serverless cold starts or concurrent instances. Suitable as a lightweight abuse guard on Hobby tier; move to Postgres/Upstash if global strict rate limiting is needed later.
 3. **Website Manual Reminder Audit Logging:** Discord `/remind` writes to `audit_log` via `discord_record_reminder_audit`, whereas website-triggered manual reminders (`sendWebsiteSignupReminderAction` / `sendWebsiteRaidReminderAction`) do not currently write an `audit_log` row (adding an RPC requires an approved schema migration).
-4. **Consume Template In-Place Editing:** Officers can create and delete named consume templates and apply them to any raid; editing a saved template currently requires creating a new template and deleting the old one.
+4. **Single-Officer Guild Claim Bootstrapping:** Because `review_character_claim` strictly forbids self-approval and `register_guild_character` never auto-approves staff, a brand-new guild with only one authorized staff member (e.g., solo Owner) must promote a second member to Officer or Admin before the Owner can have a new initial claim or main-character change approved. Existing approved characters remain unaffected.
 5. **Discord `/consumes` Quick Buttons Cap:** Discord limits messages to 5 ActionRows × 5 buttons; `/consumes` shows quick-toggle buttons for the first 20 applicable items and links to the website checklist for 21+ items.
 6. **Deferred Live Tests:**
    - Real blocked-DM live test (verified via automated simulation only).

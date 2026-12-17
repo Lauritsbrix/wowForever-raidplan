@@ -587,16 +587,25 @@ export function CharactersWorkspace({
                       Requested {formatUtc(char.createdAt)} UTC
                     </p>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <Button
-                      type="button"
-                      size="sm"
-                      disabled={busyId === char.id}
-                      onClick={() => handleReview(char.id, "approved")}
-                    >
-                      <Check className="h-3.5 w-3.5" />
-                      Approve
-                    </Button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {char.userId === currentUserId ? (
+                      <Badge
+                        variant="neutral"
+                        title="Another authorized Officer, Admin, or Owner must approve your claim."
+                      >
+                        Awaiting another officer
+                      </Badge>
+                    ) : (
+                      <Button
+                        type="button"
+                        size="sm"
+                        disabled={busyId === char.id}
+                        onClick={() => handleReview(char.id, "approved")}
+                      >
+                        <Check className="h-3.5 w-3.5" />
+                        Approve
+                      </Button>
+                    )}
                     <Button
                       type="button"
                       variant="danger"

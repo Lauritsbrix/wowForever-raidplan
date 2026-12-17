@@ -2,7 +2,9 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type {
   DraftRosterSlot,
   DraftSignupInput,
+  GroupBlueprintConfig,
   RaidConstraints,
+  RaidGroupBlueprint,
 } from "@/lib/draft/engine";
 import { isStaffRole, type GuildRole } from "@/lib/auth/permissions";
 import type { RaidSize, RaidTypeId } from "@/lib/wow/raid-catalog";
@@ -64,6 +66,7 @@ export interface RaidWorkspaceData {
   myCharacters: MemberCharacterOption[];
   draftVersion: RosterVersionData | null;
   publishedVersion: RosterVersionData | null;
+  groupBlueprint: RaidGroupBlueprint | null;
   loadError: string | null;
 }
 
@@ -174,6 +177,7 @@ interface SlotRow {
   assigned_spec: string | null;
   assigned_role: RaidRole | null;
   locked: boolean;
+  placement_source?: "auto" | "manual" | null;
   snapshot_json: {
     name?: string;
     surname?: string;
@@ -205,6 +209,7 @@ function hydrateSlots(raidSize: RaidSize, rows: SlotRow[]): DraftRosterSlot[] {
         assignedRole: null,
         usedOffspec: false,
         locked: false,
+        placementSource: "auto",
       };
     }
 
@@ -226,7 +231,8 @@ function hydrateSlots(raidSize: RaidSize, rows: SlotRow[]): DraftRosterSlot[] {
       assignedSpec,
       assignedRole: row.assigned_role,
       usedOffspec: assignedSpec.toLowerCase() !== mainSpec.toLowerCase(),
-      locked: row.locked,
+      locked: false,
+      placementSource: row.placement_source === "manual" ? "manual" : "auto",
     };
   });
 }
@@ -254,7 +260,7 @@ export async function loadRaidWorkspaceData(
   const raidSize = raidRow.size as RaidSize;
   const staff = isStaffRole(role);
 
-  const [signupsRes, myCharsRes, latestDraftRes, latestPublishedRes] =
+  const [signupsRes, myCharsRes, latestDraftRes, latestPublishedRes, blueprintRes] =
     await Promise.all([
       supabase
         .from("raid_signups")
@@ -291,6 +297,12 @@ export async function loadRaidWorkspaceData(
         .order("revision", { ascending: false })
         .limit(1)
         .maybeSingle(),
+      supabase
+        .from("raid_group_blueprints")
+        .select("raid_type_id, groups_json")
+        .eq("guild_id", guildId)
+        .eq("raid_type_id", raidRow.raid_type_id)
+        .maybeSingle(),
     ]);
 
   if (signupsRes.error) {
@@ -315,6 +327,7 @@ export async function loadRaidWorkspaceData(
       myCharacters: [],
       draftVersion: null,
       publishedVersion: null,
+      groupBlueprint: null,
       loadError: `Could not load signups (${signupsRes.error.code ?? "DB_ERROR"}): ${signupsRes.error.message}`,
     };
   }
@@ -415,21 +428,43 @@ export async function loadRaidWorkspaceData(
 
   const slotsByVersion = new Map<string, SlotRow[]>();
   if (versionIdsToLoad.length > 0) {
-    const { data: slotRows } = await supabase
+    // Try selecting placement_source (available after migration 202612170003); gracefully fall back if pending
+    let slotRes = await supabase
       .from("raid_slots")
       .select(
-        "version_id, slot_index, character_id, user_id, assigned_spec, assigned_role, locked, snapshot_json",
+        "version_id, slot_index, character_id, user_id, assigned_spec, assigned_role, locked, placement_source, snapshot_json",
       )
       .eq("guild_id", guildId)
       .in("version_id", versionIdsToLoad)
       .order("slot_index", { ascending: true });
 
-    for (const row of slotRows ?? []) {
+    if (slotRes.error && slotRes.error.message.includes("placement_source")) {
+      slotRes = await supabase
+        .from("raid_slots")
+        .select(
+          "version_id, slot_index, character_id, user_id, assigned_spec, assigned_role, locked, snapshot_json",
+        )
+        .eq("guild_id", guildId)
+        .in("version_id", versionIdsToLoad)
+        .order("slot_index", { ascending: true }) as typeof slotRes;
+    }
+
+    for (const row of slotRes.data ?? []) {
       const list = slotsByVersion.get(row.version_id) ?? [];
       list.push(row as unknown as SlotRow);
       slotsByVersion.set(row.version_id, list);
     }
   }
+
+  const groupBlueprint: RaidGroupBlueprint | null =
+    !blueprintRes.error &&
+    blueprintRes.data &&
+    Array.isArray(blueprintRes.data.groups_json)
+      ? {
+          raidTypeId: blueprintRes.data.raid_type_id,
+          groups: blueprintRes.data.groups_json as GroupBlueprintConfig[],
+        }
+      : null;
 
   const draftVersion: RosterVersionData | null = latestDraftMeta
     ? {
@@ -479,6 +514,7 @@ export async function loadRaidWorkspaceData(
     myCharacters,
     draftVersion,
     publishedVersion,
+    groupBlueprint,
     loadError: null,
   };
 }
