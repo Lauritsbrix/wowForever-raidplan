@@ -3,6 +3,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   draftRaidRoster,
+  currentRosterBench,
   moveBenchPlayerToSlot,
   moveSlotToBench,
   moveOrSwapRosterSlots,
@@ -431,4 +432,33 @@ describe("Phase 6 Slice 2 Consumes Workspace & Blueprint Schema — 35-item real
     });
     expect(tooManyGroups.success).toBe(false);
   });
+});
+
+it("registers claims with the notification entity and supported categories", () => {
+  const sql = readFileSync(
+    path.join(path.dirname(SLICE2_MIGRATION_PATH), "202612170004_phase6_claim_notifications.sql"),
+    "utf8",
+  );
+  expect(sql).toMatch(/INSERT INTO public\.guild_notifications\s*\([^)]*\bentity_id\b/);
+  expect(sql).toContain("THEN 'main_change_requested' ELSE 'claim_requested'");
+  expect(sql).not.toMatch(/related_character_id|character_claim_pending|main_change_pending/);
+});
+
+it("keeps an unassigned player visible even when auto-draft would fill an empty slot", () => {
+  const signup = makeSignup(1);
+  const reserve = makeSignup(2, { signupStatus: "tentative" });
+  const input = {
+    raidSize: 10 as const,
+    constraints: { roleQuotas: null, classConstraints: {} },
+    signups: [signup, reserve],
+    lockedSlots: [],
+  };
+  const draft = draftRaidRoster(input);
+  expect(currentRosterBench(input, draft.slots).map(b => b.reason)).toEqual(["tentative_reserve"]);
+  const removed = moveSlotToBench(draft.slots, 0);
+  const bench = currentRosterBench(input, removed);
+  expect(bench).toHaveLength(2);
+  expect(bench).toContainEqual(expect.objectContaining({
+    characterId: signup.characterId, reason: "unassigned", mainRole: "dps",
+  }));
 });

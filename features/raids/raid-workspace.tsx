@@ -53,7 +53,7 @@ import {
 import type { RaidWorkspaceData } from "@/features/raids/queries";
 import { canDraftAndPublish, type GuildRole } from "@/lib/auth/permissions";
 import {
-  draftRaidRoster,
+  currentRosterBench,
   moveBenchPlayerToSlot,
   moveOrSwapRosterSlots,
   moveSlotToBench,
@@ -90,6 +90,7 @@ interface RaidWorkspaceProps {
 }
 
 const BENCH_REASON_LABELS: Record<BenchReason, string> = {
+  unassigned: "Unassigned",
   raid_full: "Raid full",
   role_quota_full: "Role quota full",
   class_max_reached: "Class max reached",
@@ -321,31 +322,12 @@ export function RaidWorkspace({
 
   // Compute transparent bench reasons against current active slots
   const currentBench = React.useMemo(() => {
-    const preview = draftRaidRoster({
+    return currentRosterBench({
       raidSize: raid.size,
       constraints: raid.constraints,
       signups,
-      lockedSlots: activeSlots
-        .filter((s) => s.characterId && s.userId)
-        .map((s) => ({
-          slotIndex: s.slotIndex,
-          characterId: s.characterId!,
-          userId: s.userId!,
-          characterName: s.characterName ?? "Raider",
-          className: s.className ?? "Unknown",
-          mainSpec: s.mainSpec ?? "Unknown",
-          offSpec: s.offSpec,
-          assignedSpec: s.assignedSpec ?? s.mainSpec ?? "Unknown",
-          assignedRole: s.assignedRole,
-        })),
       specRoleResolver: resolveVerifiedSpecRole,
-    });
-    const assignedUserSet = new Set(
-      activeSlots
-        .map((s) => s.userId)
-        .filter((id): id is string => Boolean(id)),
-    );
-    return preview.bench.filter((b) => !assignedUserSet.has(b.userId));
+    }, activeSlots);
   }, [raid.size, raid.constraints, signups, activeSlots]);
 
   const roleCounts = React.useMemo(() => {

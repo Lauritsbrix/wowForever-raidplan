@@ -90,6 +90,7 @@ export interface ManualPlacementConflict {
 }
 
 export type BenchReason =
+  | "unassigned"
   | "raid_full"
   | "role_quota_full"
   | "class_max_reached"
@@ -201,6 +202,68 @@ function normalizeClassConstraints(
     };
   }
   return out;
+}
+
+const makeBenchEntry = (
+  signup: DraftSignupInput,
+  reason: BenchReason,
+  resolver: SpecRoleResolver,
+): BenchEntry => ({
+  signupId: signup.signupId,
+  userId: signup.userId,
+  characterId: signup.characterId,
+  characterName: signup.characterName,
+  className: signup.className,
+  mainSpec: signup.mainSpec,
+  offSpec: signup.offSpec,
+  mainRole: resolveEffectiveSpecRole({
+    confirmedRole: signup.confirmedMainRole,
+    className: signup.className,
+    specName: signup.mainSpec,
+    resolver,
+  }),
+  offRole: signup.offSpec
+    ? resolveEffectiveSpecRole({
+        confirmedRole: signup.confirmedOffRole,
+        className: signup.className,
+        specName: signup.offSpec,
+        resolver,
+      })
+    : null,
+  signupStatus: signup.signupStatus,
+  allowOffspec: signup.allowOffspec,
+  signedAt: signup.signedAt,
+  reason,
+});
+
+// The preview explains exclusions, but its hypothetical placements are not saved slots.
+export function currentRosterBench(
+  input: Omit<DraftInput, "lockedSlots">,
+  activeSlots: DraftRosterSlot[],
+): BenchEntry[] {
+  const preview = draftRaidRoster({
+    ...input,
+    lockedSlots: activeSlots
+      .filter((s) => s.characterId && s.userId)
+      .map((s) => ({
+        slotIndex: s.slotIndex,
+        characterId: s.characterId!,
+        userId: s.userId!,
+        characterName: s.characterName ?? "Raider",
+        className: s.className ?? "Unknown",
+        mainSpec: s.mainSpec ?? "Unknown",
+        offSpec: s.offSpec,
+        assignedSpec: s.assignedSpec ?? s.mainSpec ?? "Unknown",
+        assignedRole: s.assignedRole,
+      })),
+  });
+  const assigned = new Set(activeSlots.map(slot => slot.userId));
+  const reasons = new Map(preview.bench.map(entry => [entry.signupId, entry]));
+  const resolver = input.specRoleResolver ?? resolveVerifiedSpecRole;
+  return [...input.signups]
+    .sort(compareSignupsDeterministically)
+    .filter(signup => !assigned.has(signup.userId))
+    .map(signup => reasons.get(signup.signupId) ?? makeBenchEntry(signup, "unassigned", resolver));
 }
 
 /**
@@ -401,52 +464,21 @@ export function draftRaidRoster(input: DraftInput): DraftResult {
   const eligible: EligibleCandidate[] = [];
   const seenEligibleUsers = new Set<string>(lockedUserIds);
 
-  const makeBenchEntry = (
-    signup: DraftSignupInput,
-    reason: BenchReason,
-  ): BenchEntry => ({
-    signupId: signup.signupId,
-    userId: signup.userId,
-    characterId: signup.characterId,
-    characterName: signup.characterName,
-    className: signup.className,
-    mainSpec: signup.mainSpec,
-    offSpec: signup.offSpec,
-    mainRole: resolveEffectiveSpecRole({
-      confirmedRole: signup.confirmedMainRole,
-      className: signup.className,
-      specName: signup.mainSpec,
-      resolver,
-    }),
-    offRole: signup.offSpec
-      ? resolveEffectiveSpecRole({
-          confirmedRole: signup.confirmedOffRole,
-          className: signup.className,
-          specName: signup.offSpec,
-          resolver,
-        })
-      : null,
-    signupStatus: signup.signupStatus,
-    allowOffspec: signup.allowOffspec,
-    signedAt: signup.signedAt,
-    reason,
-  });
-
   for (const signup of sortedSignups) {
     if (signup.signupStatus === "declined") {
-      bench.push(makeBenchEntry(signup, "declined"));
+      bench.push(makeBenchEntry(signup, "declined", resolver));
       continue;
     }
     if (seenEligibleUsers.has(signup.userId)) {
-      bench.push(makeBenchEntry(signup, "user_already_assigned"));
+      bench.push(makeBenchEntry(signup, "user_already_assigned", resolver));
       continue;
     }
     if (signup.signupStatus === "tentative") {
-      bench.push(makeBenchEntry(signup, "tentative_reserve"));
+      bench.push(makeBenchEntry(signup, "tentative_reserve", resolver));
       continue;
     }
     if (signup.claimStatus !== "approved") {
-      bench.push(makeBenchEntry(signup, "character_not_approved"));
+      bench.push(makeBenchEntry(signup, "character_not_approved", resolver));
       continue;
     }
 
@@ -504,7 +536,7 @@ export function draftRaidRoster(input: DraftInput): DraftResult {
       }
 
       if (options.length === 0) {
-        bench.push(makeBenchEntry(signup, "unverified_spec_role"));
+        bench.push(makeBenchEntry(signup, "unverified_spec_role", resolver));
         continue;
       }
     }
@@ -920,7 +952,7 @@ export function draftRaidRoster(input: DraftInput): DraftResult {
       reason = "role_quota_full";
     }
 
-    bench.push(makeBenchEntry(cand.signup, reason));
+    bench.push(makeBenchEntry(cand.signup, reason, resolver));
   }
 
   const unmetRequirements: UnmetRequirement[] = [];
